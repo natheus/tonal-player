@@ -41,6 +41,9 @@ public:
     void post(const QString &path, const QVariantMap &query, const QJsonDocument &body, Callback cb = {});
     void del(const QString &path, const QVariantMap &query, const QJsonDocument &body, Callback cb = {});
 
+    // Capa de playlist: JPEG em base64 no corpo.
+    void putJpeg(const QString &path, const QByteArray &base64, Callback cb);
+
     // Para o QML: App.api.call("GET", "/me/playlists", {limit: 50}, null, function(status, data) {...})
     Q_INVOKABLE void call(const QString &method, const QString &path,
                           const QVariantMap &query = {}, const QVariant &body = {},
@@ -62,6 +65,7 @@ private:
         Callback cb;
         int attempts = 0;
         bool cacheable = false;
+        QString contentType = QStringLiteral("application/json");
         int cacheEpoch = 0;
     };
 

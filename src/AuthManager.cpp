@@ -37,7 +37,8 @@ const char *kScopes =
     "playlist-modify-public "
     "playlist-modify-private "
     "playlist-read-private "
-    "playlist-read-collaborative";
+    "playlist-read-collaborative "
+    "ugc-image-upload";
 
 QString randomString(int length)
 {
@@ -211,6 +212,11 @@ bool AuthManager::canEditPlaylists() const
 {
     return m_grantedScopes.contains(QLatin1String("playlist-modify-public"))
         && m_grantedScopes.contains(QLatin1String("playlist-modify-private"));
+}
+
+bool AuthManager::canUploadCovers() const
+{
+    return canEditPlaylists() && m_grantedScopes.contains(QLatin1String("ugc-image-upload"));
 }
 
 void AuthManager::setGrantedScopes(const QStringList &scopes)

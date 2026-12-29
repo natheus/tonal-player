@@ -24,6 +24,9 @@ Item {
     // coordenadas da janela, porque a linha muda de lugar enquanto é arrastada).
     property bool draggable: false
     property bool dragging: false
+    // Com trackUri, a linha também pode ser arrastada para uma playlist de Sua Biblioteca (ver Playlists.dragged).
+    property string trackUri
+    property string dragSource      // id da playlist em que a linha está, se estiver em uma
 
     signal play()
     signal dragStarted()
@@ -56,29 +59,44 @@ Item {
 
         anchors.fill: parent
         acceptedButtons: Qt.LeftButton | Qt.RightButton
-        // Nas linhas arrastáveis o arraste é da linha, não da rolagem da lista.
-        preventStealing: root.draggable
-        cursorShape: root.dragging ? Qt.ClosedHandCursor : Qt.ArrowCursor
+        // Nas linhas que mudam de ordem o arraste é da linha, não da rolagem da lista. Nas outras, um arraste
+        // para o lado pega a música e um para cima ou para baixo continua rolando a lista (tela de toque).
+        preventStealing: root.draggable || (pressed && moved)
+        cursorShape: pressed && moved ? Qt.ClosedHandCursor : Qt.ArrowCursor
 
         onPressed: (e) => {
             pressPos = Qt.point(e.x, e.y)
             moved = false
         }
         onPositionChanged: (e) => {
-            if (!root.draggable || !(e.buttons & Qt.LeftButton)) return
-            if (!moved && Math.abs(e.y - pressPos.y) < 6) return
+            if (!(e.buttons & Qt.LeftButton) || (!root.draggable && root.trackUri === "")) return
+            if (!moved) {
+                const dx = Math.abs(e.x - pressPos.x)
+                const dy = Math.abs(e.y - pressPos.y)
+                if (!(root.draggable && dy >= 6) && !(root.trackUri !== "" && dx >= 8 && dx > dy)) return
+            }
             const p = mapToItem(null, e.x, e.y)
             if (!moved) {
                 moved = true
-                root.dragStarted()
+                if (root.trackUri !== "")
+                    Playlists.startDrag({ uri: root.trackUri, name: root.title, source: root.dragSource })
+                if (root.draggable) root.dragStarted()
             }
-            root.dragMoved(p.x, p.y)
+            Playlists.moveDrag(p.x, p.y)
+            if (root.draggable) root.dragMoved(p.x, p.y)
         }
-        onReleased: if (moved) root.dragEnded(false)
+        // Soltar numa playlist da biblioteca não muda a ordem desta.
+        onReleased: if (moved) finish(false)
         onCanceled: {
             if (!moved) return
             moved = false
-            root.dragEnded(true)
+            finish(true)
+        }
+        Component.onDestruction: if (pressed && moved) Playlists.endDrag(true)
+
+        function finish(canceled) {
+            const dropped = Playlists.endDrag(canceled)
+            if (root.draggable) root.dragEnded(canceled || dropped)
         }
         onClicked: (e) => {
             if (moved) return // fim de um arraste

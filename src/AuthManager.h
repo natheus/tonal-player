@@ -26,6 +26,8 @@ class AuthManager : public QObject
     // O login atual permite criar e editar playlists. Quem entrou antes de o Tonal pedir
     // playlist-modify-private precisa autorizar de novo (login() com a sessão aberta).
     Q_PROPERTY(bool canEditPlaylists READ canEditPlaylists NOTIFY grantedScopesChanged)
+    // Idem para trocar a capa de uma playlist (ugc-image-upload, pedido desde a 0.6.0).
+    Q_PROPERTY(bool canUploadCovers READ canUploadCovers NOTIFY grantedScopesChanged)
 
 public:
     explicit AuthManager(QNetworkAccessManager *nam, QObject *parent = nullptr);
@@ -40,6 +42,7 @@ public:
     QString lastError() const { return m_lastError; }
     QString clientIdStatus() const { return m_clientIdStatus; }
     bool canEditPlaylists() const;
+    bool canUploadCovers() const;
 
     QString accessToken() const { return m_accessToken; }
     bool hasValidAccessToken() const;

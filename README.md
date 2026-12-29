@@ -31,8 +31,8 @@ Windows 11, October 2026. Numbers vary between machines and with use.
 - **Pages** for playlists, albums, Liked Songs (with infinite scrolling) and artists (popular tracks and
   discography)
 - **Your Library** with filters and search, resizable and collapsible
-- **Playlists:** create, rename, edit the description, delete, add and remove tracks (from any track's menu) and
-  drag tracks to reorder them
+- **Playlists:** create, rename, edit the description, choose the cover, delete, add tracks (from any track's
+  menu, or by dragging them onto a playlist in Your Library), remove them and drag them to reorder
 - **Setlists:** search a band's shows on [setlist.fm](https://www.setlist.fm), check the ones you want (marked
   shows stay marked when you search another band, so you can mix bands) and turn them into a private playlist;
   songs repeated across shows go in once
@@ -146,6 +146,9 @@ Why it uses so little memory:
 - Player state is polled every 5 s and the progress bar moves on its own; librespot's log tells Tonal right
   away when the track changes
 
+A playlist's **cover** can be replaced from Tonal, but the API has no way back to the automatic one: use the
+official app for that.
+
 ## Building from source
 
 ### 1. Prerequisites (once)
@@ -253,7 +256,6 @@ cmake --build --preset debug --target update_translations
 
 ## Roadmap
 
-- Custom playlist covers and dragging tracks straight onto a playlist in Your Library
 - Code signing, and testing on Linux and macOS
 
 ## License

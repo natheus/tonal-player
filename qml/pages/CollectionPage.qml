@@ -223,6 +223,34 @@ Item {
         })
     }
 
+    function chooseCover() {
+        const id = itemId
+        Playlists.withCoverPermission(function() {
+            if (id !== root.itemId) return
+            coverPicker.source = Qt.resolvedUrl("../components/CoverPicker.qml")
+            coverPicker.item.open()
+        })
+    }
+
+    function setCover(file) {
+        const id = itemId
+        Playlists.uploadCover(id, file, function(done) {
+            if (!done || id !== root.itemId) return
+            root.imageUrl = file   // a do Spotify leva alguns segundos para ficar pronta
+            root.updateTint()
+        })
+    }
+
+    Loader { id: coverPicker }
+    Connections {
+        target: coverPicker.item
+        function onAccepted() {
+            root.setCover(coverPicker.item.selectedFile.toString())
+            Qt.callLater(() => coverPicker.source = "")
+        }
+        function onRejected() { Qt.callLater(() => coverPicker.source = "") }
+    }
+
     function deletePlaylist() {
         Playlists.remove(uri, function(done) {
             if (!done) return
@@ -257,7 +285,13 @@ Item {
     }
 
     function dragMove(sceneX, sceneY) {
-        dragY = list.mapFromItem(null, sceneX, sceneY).y
+        const p = list.mapFromItem(null, sceneX, sceneY)
+        if (p.x < 0) {
+            // Sobre Sua Biblioteca: a linha espera onde está, sem rolar a lista.
+            dragY = list.height / 2
+            return
+        }
+        dragY = p.y
         updateDragTarget()
     }
 
@@ -416,6 +450,32 @@ Item {
                     LikedArt {
                         anchors.fill: parent
                         visible: root.kind === "liked"
+                    }
+                    // Playlist sua: clicar na capa troca a imagem.
+                    Rectangle {
+                        anchors.fill: parent
+                        visible: root.isOwner
+                        opacity: coverMouse.containsMouse ? 1 : 0
+                        radius: Theme.radiusCover
+                        color: Qt.rgba(0, 0, 0, 0.6)
+                        Behavior on opacity { NumberAnimation { duration: 120 } }
+                        Label {
+                            anchors.centerIn: parent
+                            width: parent.width - 16
+                            horizontalAlignment: Text.AlignHCenter
+                            wrapMode: Text.WordWrap
+                            text: qsTr("Escolher capa")
+                            color: Theme.textPrimary
+                            font.pixelSize: 15
+                            font.weight: Font.DemiBold
+                        }
+                        MouseArea {
+                            id: coverMouse
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: root.chooseCover()
+                        }
                     }
                 }
 
@@ -591,6 +651,8 @@ Item {
             x: 24
             width: list.width - 48
             number: index + 1
+            trackUri: uri
+            dragSource: root.kind === "playlist" ? root.itemId : ""
             title: name
             artists: artistsText
             explicitContent: explicit
@@ -716,6 +778,12 @@ Item {
             visible: root.isOwner
             height: visible ? implicitHeight : 0
             onTriggered: detailsDialog.openFor(root.title, root.description)
+        }
+        DarkMenuItem {
+            text: qsTr("Escolher capa")
+            visible: root.isOwner
+            height: visible ? implicitHeight : 0
+            onTriggered: root.chooseCover()
         }
         DarkMenuItem {
             text: qsTr("Excluir")

@@ -111,6 +111,37 @@ Rectangle {
         function onListChanged() { root.fetchPlaylists("/me/playlists?limit=50", [], []) }
     }
 
+    // Playlist embaixo da música arrastada, se der para pôr músicas nela (a de origem não conta).
+    readonly property int dropIndex: {
+        if (!Playlists.dragged) return -1
+        const p = list.mapFromItem(null, Playlists.dragX, Playlists.dragY)
+        if (p.x < 0 || p.x > list.width || p.y < 0 || p.y > list.height) return -1
+        const index = list.indexAt(p.x, p.y + list.contentY)
+        if (index < 0) return -1
+        const id = libraryModel.get(index).itemId
+        return id !== Playlists.dragged.source && Playlists.editable.some(e => e.id === id) ? index : -1
+    }
+    onDropIndexChanged: {
+        if (!Playlists.dragged) return
+        const id = dropIndex >= 0 ? libraryModel.get(dropIndex).itemId : ""
+        Playlists.dropTarget = Playlists.editable.find(e => e.id === id) || null
+    }
+
+    // Rola a biblioteca com a música arrastada perto da borda de cima ou de baixo.
+    Timer {
+        interval: 16
+        repeat: true
+        running: Playlists.dragged !== null
+        onTriggered: {
+            const p = list.mapFromItem(null, Playlists.dragX, Playlists.dragY)
+            if (p.x < 0 || p.x > list.width) return
+            const dy = p.y < 40 ? -Math.ceil((40 - p.y) / 5) : p.y > list.height - 40 ? Math.ceil((p.y - list.height + 40) / 5) : 0
+            if (dy === 0) return
+            const maxY = Math.max(list.originY, list.originY + list.contentHeight - list.height)
+            list.contentY = Math.max(list.originY, Math.min(maxY, list.contentY + Math.max(-12, Math.min(12, dy))))
+        }
+    }
+
     ListModel { id: libraryModel }
 
     // ---------------------------------------------------- cabeçalho
@@ -238,6 +269,7 @@ Rectangle {
 
         delegate: Item {
             id: row
+            required property int index
             required property string kind
             required property string itemId
             required property string uri
@@ -253,6 +285,8 @@ Rectangle {
             Rectangle {
                 anchors.fill: parent
                 radius: Theme.radiusCover
+                border.width: row.index === root.dropIndex ? 2 : 0
+                border.color: Theme.accent
                 color: rowMouse.pressed ? Qt.rgba(1, 1, 1, 0.14) : (rowMouse.containsMouse ? Theme.rowHover : "transparent")
             }
 

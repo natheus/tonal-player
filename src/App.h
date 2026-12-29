@@ -3,6 +3,7 @@
 #include <QHash>
 #include <QJSValue>
 #include <QObject>
+#include <QUrl>
 #include <QtQml/qqmlregistration.h>
 
 class QJSEngine;
@@ -107,6 +108,9 @@ public:
     // Cor predominante de uma capa (para o degradê do cabeçalho, igual ao app oficial).
     // callback(colorString)
     Q_INVOKABLE void dominantColor(const QString &imageUrl, const QJSValue &callback);
+    // Troca a capa de uma playlist por uma imagem do computador, cortada em quadrado e convertida para JPEG.
+    // callback(status): o da API, ou -1 se o arquivo não for uma imagem que o Tonal consiga abrir.
+    Q_INVOKABLE void uploadPlaylistCover(const QString &playlistId, const QUrl &file, const QJSValue &callback);
 
 private:
     static inline App *s_instance = nullptr;

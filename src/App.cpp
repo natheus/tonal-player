@@ -1,5 +1,6 @@
 #include "App.h"
 
+#include <QBuffer>
 #include <QClipboard>
 #include <QGuiApplication>
 #include <QJSEngine>
@@ -7,12 +8,51 @@
 #include <QQmlEngine>
 #include <QColor>
 #include <QImage>
+#include <QImageReader>
+#include <QPainter>
 #include <QNetworkDiskCache>
 #include <QNetworkReply>
 #include <QLocale>
 #include <QPointer>
 #include <QSettings>
 #include <QStandardPaths>
+
+namespace {
+// Capa como o Spotify pede: JPEG quadrado, em base64, com até 256 KB (contados já em base64, por segurança).
+QByteArray coverJpeg(const QString &path)
+{
+    constexpr int kSide = 640;
+    constexpr qsizetype kMaxBytes = 256 * 1024;
+    QImageReader reader(path);
+    reader.setDecideFormatFromContent(true);
+    reader.setAutoTransform(true); // fotos de celular guardam a rotação à parte
+    // Pede a imagem já reduzida: uma foto de 12 MP inteira ocuparia quase 50 MB.
+    if (const QSize size = reader.size(); size.isValid() && qMin(size.width(), size.height()) > kSide)
+        reader.setScaledSize(size.scaled(kSide, kSide, Qt::KeepAspectRatioByExpanding));
+    QImage image = reader.read();
+    if (image.isNull())
+        return {};
+    image = image.scaled(kSide, kSide, Qt::KeepAspectRatioByExpanding, Qt::SmoothTransformation);
+
+    QImage square(kSide, kSide, QImage::Format_RGB32);
+    square.fill(Qt::black); // JPEG não tem transparência
+    QPainter painter(&square);
+    painter.drawImage((kSide - image.width()) / 2, (kSide - image.height()) / 2, image);
+    painter.end();
+
+    for (int quality = 90; quality >= 30; quality -= 15) {
+        QByteArray jpeg;
+        QBuffer buffer(&jpeg);
+        buffer.open(QIODevice::WriteOnly);
+        if (!square.save(&buffer, "JPEG", quality))
+            return {};
+        const QByteArray base64 = jpeg.toBase64();
+        if (base64.size() <= kMaxBytes)
+            return base64;
+    }
+    return {};
+}
+} // namespace
 
 App::App(QObject *parent)
     : QObject(parent)
@@ -99,6 +139,22 @@ void App::copyToClipboard(const QString &text) const
 QString App::clipboardText() const
 {
     return QGuiApplication::clipboard()->text();
+}
+
+void App::uploadPlaylistCover(const QString &playlistId, const QUrl &file, const QJSValue &callback)
+{
+    const auto done = [callback](int status) {
+        QJSValue cb = callback;
+        if (cb.isCallable())
+            cb.call({ QJSValue(status) });
+    };
+    const QByteArray jpeg = coverJpeg(file.toLocalFile());
+    if (jpeg.isEmpty()) {
+        done(-1);
+        return;
+    }
+    m_api->putJpeg(QStringLiteral("/playlists/%1/images").arg(playlistId), jpeg,
+                   [done](int status, const QJsonDocument &) { done(status); });
 }
 
 void App::dominantColor(const QString &imageUrl, const QJSValue &callback)

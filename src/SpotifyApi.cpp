@@ -90,6 +90,13 @@ void SpotifyApi::post(const QString &path, const QVariantMap &query, const QJson
     enqueue({"POST", buildUrl(path, query), body.isNull() ? QByteArray() : body.toJson(QJsonDocument::Compact), std::move(cb)});
 }
 
+void SpotifyApi::putJpeg(const QString &path, const QByteArray &base64, Callback cb)
+{
+    Pending p { "PUT", buildUrl(path, {}), base64, std::move(cb) };
+    p.contentType = QStringLiteral("image/jpeg");
+    enqueue(std::move(p));
+}
+
 void SpotifyApi::del(const QString &path, const QVariantMap &query, const QJsonDocument &body, Callback cb)
 {
     enqueue({"DELETE", buildUrl(path, query), body.isNull() ? QByteArray() : body.toJson(QJsonDocument::Compact), std::move(cb)});
@@ -211,7 +218,7 @@ void SpotifyApi::send(Pending p)
     req.setRawHeader("Authorization", "Bearer " + m_auth->accessToken().toLatin1());
     req.setRawHeader("Accept", "application/json");
     if (!p.body.isEmpty())
-        req.setHeader(QNetworkRequest::ContentTypeHeader, QStringLiteral("application/json"));
+        req.setHeader(QNetworkRequest::ContentTypeHeader, p.contentType);
     req.setTransferTimeout(20000);
 
     QNetworkReply *reply = nullptr;

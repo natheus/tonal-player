@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- **Playlist covers:** click the cover of one of your playlists (or use its ⋯ menu) to pick an image from your
+  computer. Tonal crops it to a square and shrinks it to what Spotify accepts. The first time, Spotify asks you to
+  authorize Tonal again, now with permission to upload images.
+- **Drag tracks to playlists:** drag a track sideways from any list and drop it on one of your playlists in Your
+  Library.
+
 ## 0.5.0 (December 2026)
 
 - **Faster response:** clicking a track or pressing next changes the title, cover and progress bar right away

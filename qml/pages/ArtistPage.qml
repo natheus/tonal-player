@@ -252,6 +252,7 @@ Flickable {
                     required property int index
                     width: parent.width
                     number: index + 1
+                    trackUri: modelData.uri
                     title: modelData.name
                     artists: modelData.artistsText
                     album: modelData.album

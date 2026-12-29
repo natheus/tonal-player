@@ -13,6 +13,35 @@ QtObject {
 
     // Ação que espera a pessoa autorizar o Tonal de novo (ver withPermission).
     property var pending: null
+    // A ação que espera é trocar uma capa, que pede uma permissão a mais.
+    property bool pendingCover: false
+
+    // Música sendo arrastada para uma playlist de Sua Biblioteca: { uri, name, source }, com source = id da
+    // playlist de onde ela sai. A TrackRow informa o ponteiro (coordenadas da janela), a LibraryPanel diz qual
+    // playlist está embaixo dele e o Main.qml desenha a etiqueta.
+    property var dragged: null
+    property real dragX: 0
+    property real dragY: 0
+    property var dropTarget: null   // { id, uri, name }
+
+    function startDrag(track) {
+        dropTarget = null
+        dragged = track
+    }
+    function moveDrag(x, y) {
+        dragX = x
+        dragY = y
+    }
+    // Devolve true se a música foi solta numa playlist.
+    function endDrag(canceled) {
+        const track = dragged
+        const target = dropTarget
+        dragged = null
+        dropTarget = null
+        if (canceled || !track || !target) return false
+        addTracks(target, [track.uri])
+        return true
+    }
 
     // A lista de playlists mudou (criou, renomeou, excluiu): a LibraryPanel busca de novo.
     signal listChanged()
@@ -28,9 +57,23 @@ QtObject {
             action()
             return
         }
+        pendingCover = false
         pending = action
         permissionNeeded()
     }
+
+    // Trocar capa pede também ugc-image-upload: quem entrou antes da 0.6.0 autoriza de novo só ao usar.
+    function withCoverPermission(action) {
+        if (App.auth.canUploadCovers) {
+            action()
+            return
+        }
+        pendingCover = true
+        pending = action
+        permissionNeeded()
+    }
+
+    readonly property bool pendingAllowed: pendingCover ? App.auth.canUploadCovers : App.auth.canEditPlaylists
 
     function runPending() {
         const action = pending
@@ -66,6 +109,29 @@ QtObject {
                 if (callback) callback(done)
             })
         })
+    }
+
+    // file: URL da imagem no computador. A API não tem como voltar à capa automática.
+    function uploadCover(id, file, callback) {
+        withCoverPermission(function() {
+            App.uploadPlaylistCover(id, file, function(status) {
+                const done = playlists.ok(status)
+                Nav.toast(done ? qsTr("Capa atualizada")
+                               : status === -1 ? qsTr("Não consegui abrir essa imagem")
+                                               : qsTr("Não consegui trocar a capa"))
+                if (done) coverTimer.restart()
+                if (callback) callback(done)
+            })
+        })
+    }
+
+    // O Spotify aceita a imagem (202) e leva alguns segundos para trocar a capa: só então vale rebuscar.
+    property Timer coverTimer: Timer {
+        interval: 4000
+        onTriggered: {
+            App.api.clearCache()
+            playlists.listChanged()
+        }
     }
 
     // Excluir a própria playlist é tirá-la da biblioteca, como no app oficial.

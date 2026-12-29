@@ -240,7 +240,7 @@ ApplicationWindow {
     // Quem entrou antes de o Tonal pedir playlist-modify-private autoriza de novo, sem sair da conta.
     ModalDialog {
         id: permissionDialog
-        title: qsTr("Autorizar a edição de playlists")
+        title: Playlists.pendingCover ? qsTr("Autorizar a troca de capas") : qsTr("Autorizar a edição de playlists")
         onClosed: {
             if (App.auth.busy) App.auth.cancelLogin()
             Playlists.pending = null
@@ -253,6 +253,8 @@ ApplicationWindow {
             font.pixelSize: 14
             text: App.auth.busy
                   ? qsTr("Confirme no navegador. Esta janela fecha sozinha quando o Spotify responder.")
+                  : Playlists.pendingCover
+                  ? qsTr("Para enviar a capa de uma playlist, o Spotify precisa que você autorize o Tonal de novo, agora com permissão para enviar imagens. O navegador vai abrir na página de autorização: é só confirmar.")
                   : qsTr("Para criar e editar playlists, o Spotify precisa que você autorize o Tonal de novo, agora com acesso às suas playlists privadas. O navegador vai abrir na página de autorização: é só confirmar.")
         }
         Label {
@@ -285,7 +287,7 @@ ApplicationWindow {
     Connections {
         target: App.auth
         function onGrantedScopesChanged() {
-            if (!App.auth.canEditPlaylists || !permissionDialog.opened) return
+            if (!Playlists.pendingAllowed || !permissionDialog.opened) return
             Playlists.runPending()
             permissionDialog.close()
         }
@@ -306,6 +308,28 @@ ApplicationWindow {
             const wait = seconds >= 3600 ? qsTr("%1 h").arg(Math.ceil(seconds / 3600))
                                          : qsTr("%1 min").arg(Math.ceil(seconds / 60))
             toast.show(qsTr("O Spotify atingiu o limite de uso do seu app. Este recurso volta em cerca de %1.").arg(wait))
+        }
+    }
+
+    // ------------------------------------------------------------ música sendo arrastada
+    Rectangle {
+        parent: Overlay.overlay
+        visible: Playlists.dragged !== null
+        x: Math.min(Playlists.dragX + 14, window.width - width - 8)
+        y: Math.min(Playlists.dragY + 14, window.height - height - 8)
+        width: Math.min(280, dragLabel.implicitWidth + 24)
+        height: 34
+        radius: 4
+        color: Playlists.dropTarget ? Theme.accent : Theme.elevatedHover
+        Label {
+            id: dragLabel
+            anchors.centerIn: parent
+            width: Math.min(implicitWidth, 256)
+            elide: Text.ElideRight
+            color: Playlists.dropTarget ? Theme.textOnAccent : Theme.textPrimary
+            font.pixelSize: 13
+            text: Playlists.dropTarget ? qsTr("Adicionar a %1").arg(Playlists.dropTarget.name)
+                                       : Playlists.dragged ? Playlists.dragged.name : ""
         }
     }
 

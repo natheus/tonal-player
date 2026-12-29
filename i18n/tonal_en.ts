@@ -162,6 +162,10 @@
         <translation>Removed from Your Library</translation>
     </message>
     <message>
+        <source>Escolher capa</source>
+        <translation>Choose cover</translation>
+    </message>
+    <message>
         <source> música</source>
         <translation> song</translation>
     </message>
@@ -240,6 +244,17 @@
     <message>
         <source>Adicionada em</source>
         <translation>Date added</translation>
+    </message>
+</context>
+<context>
+    <name>CoverPicker</name>
+    <message>
+        <source>Escolher a capa da playlist</source>
+        <translation>Choose the playlist cover</translation>
+    </message>
+    <message>
+        <source>Imagens (%1)</source>
+        <translation>Images (%1)</translation>
     </message>
 </context>
 <context>
@@ -764,8 +779,16 @@
         <translation>Allow playlist editing</translation>
     </message>
     <message>
+        <source>Autorizar a troca de capas</source>
+        <translation>Authorize changing covers</translation>
+    </message>
+    <message>
         <source>Confirme no navegador. Esta janela fecha sozinha quando o Spotify responder.</source>
         <translation>Confirm in your browser. This window closes by itself when Spotify answers.</translation>
+    </message>
+    <message>
+        <source>Para enviar a capa de uma playlist, o Spotify precisa que você autorize o Tonal de novo, agora com permissão para enviar imagens. O navegador vai abrir na página de autorização: é só confirmar.</source>
+        <translation>To upload a playlist cover, Spotify needs you to authorize Tonal again, now with permission to upload images. Your browser will open on the authorization page: just confirm.</translation>
     </message>
     <message>
         <source>Para criar e editar playlists, o Spotify precisa que você autorize o Tonal de novo, agora com acesso às suas playlists privadas. O navegador vai abrir na página de autorização: é só confirmar.</source>
@@ -794,6 +817,10 @@
     <message>
         <source>O Spotify atingiu o limite de uso do seu app. Este recurso volta em cerca de %1.</source>
         <translation>Your app reached its Spotify usage limit. This feature will be back in about %1.</translation>
+    </message>
+    <message>
+        <source>Adicionar a %1</source>
+        <translation>Add to %1</translation>
     </message>
 </context>
 <context>
@@ -941,6 +968,18 @@
     <message>
         <source>Não consegui salvar a playlist</source>
         <translation>Couldn&apos;t save the playlist</translation>
+    </message>
+    <message>
+        <source>Capa atualizada</source>
+        <translation>Cover updated</translation>
+    </message>
+    <message>
+        <source>Não consegui abrir essa imagem</source>
+        <translation>Could not open that image</translation>
+    </message>
+    <message>
+        <source>Não consegui trocar a capa</source>
+        <translation>Could not change the cover</translation>
     </message>
     <message>
         <source>Playlist excluída</source>

@@ -338,6 +338,7 @@ Flickable {
 
     component SearchTrackRow: TrackRow {
         id: str
+        trackUri: track.uri
         property var track
         property int trackIndex: 0
         width: content.width

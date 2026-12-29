@@ -57,6 +57,7 @@ qt_add_qml_module(Tonal
         qml/components/IconButton.qml
         qml/components/PlayButton.qml
         qml/components/Cover.qml
+        qml/components/CoverPicker.qml
         qml/components/MediaCard.qml
         qml/components/ShortcutTile.qml
         qml/components/TrackRow.qml
