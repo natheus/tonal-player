@@ -264,6 +264,9 @@ cmake --build --preset debug --target update_translations
 Features:
 
 - Select several tracks to add, remove or drag them together, with undo when removing
+- AI playlist chat: describe the playlist you want ("metalcore bands, but only their calmer songs with acoustic
+  guitar, like *You Had Me at Hello* by A Day to Remember"), review the suggestions and save them as a playlist. It
+  uses your own API key for Claude, ChatGPT or Gemini
 - Optional minimize to the system tray, so closing the window doesn't stop the music
 - Mini player: a small always-on-top window with the cover and controls
 - Podcasts: saved shows, episodes and resuming where you stopped (if the Web API allows it for personal apps)
