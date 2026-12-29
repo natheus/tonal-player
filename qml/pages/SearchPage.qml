@@ -120,7 +120,7 @@ Flickable {
 
     function playTracks(index) {
         rememberQuery()
-        App.player.playUris(tracks.map(t => t.uri), index)
+        App.player.playUris(tracks.map(t => t.uri), index, tracks[index])
     }
 
     Column {

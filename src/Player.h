@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QDeadlineTimer>
 #include <QElapsedTimer>
 #include <QJsonObject>
 #include <QObject>
@@ -76,9 +77,12 @@ public:
     Q_INVOKABLE void cycleRepeat();
     Q_INVOKABLE void toggleLike();
     // Toca um álbum/playlist/artista. offsetUri ou offsetIndex escolhem a faixa inicial.
-    Q_INVOKABLE void playContext(const QString &contextUri, const QString &offsetUri = {}, int offsetIndex = -1);
+    // track (opcional) é a faixa clicada, para a tela mudar na hora, sem esperar o Spotify:
+    // { uri, name, artists: [{id, name}], album, albumId, coverUrl, durationMs }.
+    Q_INVOKABLE void playContext(const QString &contextUri, const QString &offsetUri = {}, int offsetIndex = -1,
+                                 const QVariantMap &track = {});
     // Toca uma lista solta de faixas (ex.: resultados de busca).
-    Q_INVOKABLE void playUris(const QStringList &uris, int offsetIndex = 0);
+    Q_INVOKABLE void playUris(const QStringList &uris, int offsetIndex = 0, const QVariantMap &track = {});
     Q_INVOKABLE void addToQueue(const QString &uri);
     Q_INVOKABLE void transferTo(const QString &deviceId);
     Q_INVOKABLE void refresh();
@@ -97,7 +101,10 @@ signals:
     void message(const QString &text);
 
 private:
-    void applyState(const QJsonObject &obj);
+    bool applyState(const QJsonObject &obj);
+    void showTrack(const QVariantMap &track);
+    void expectTrack(const QVariantMap &track);
+    void previewTrack(const QVariantMap &track, const QString &contextUri);
     void clearState();
     void refreshSoon(int ms = 400);
     void scheduleNextPoll();
@@ -132,6 +139,13 @@ private:
     bool m_liked = false;
     QString m_activeDeviceId, m_activeDeviceName, m_localDeviceId;
     QVariantList m_queue, m_devices;
+    int m_queueSerial = 0;
+
+    // Troca de faixa mostrada antes de o Spotify confirmar. Logo depois do comando, /me/player ainda pode
+    // responder com uma das faixas anteriores: elas são ignoradas até o prazo.
+    bool m_unconfirmed = false;
+    QStringList m_staleUris;
+    QDeadlineTimer m_staleDeadline;
 
     // Lista do último playUris (busca, populares): a retomada precisa dela para não perder a fila.
     QStringList m_lastUris;

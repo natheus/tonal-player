@@ -322,18 +322,20 @@ Item {
 
     function playFrom(index) {
         const row = trackModel.get(index)
+        const track = row ? { uri: row.uri, name: row.name, artists: JSON.parse(row.artistsJson), album: row.album,
+                              albumId: row.albumId, coverUrl: row.coverUrl, durationMs: row.durationMs } : {}
         if (kind === "liked" && playUri === "") {
             // perfil ainda não carregou: toca a lista carregada
             const uris = []
             for (let i = 0; i < trackModel.count; ++i) uris.push(trackModel.get(i).uri)
-            App.player.playUris(uris, index)
+            App.player.playUris(uris, index, track)
             return
         }
         // playlist: posição (aguenta faixas repetidas); álbum/curtidas: URI da faixa
         if (kind === "playlist")
-            App.player.playContext(playUri, "", index)
+            App.player.playContext(playUri, "", index, track)
         else
-            App.player.playContext(playUri, row ? row.uri : "", row ? -1 : 0)
+            App.player.playContext(playUri, row ? row.uri : "", row ? -1 : 0, track)
     }
 
     function playAll() {
@@ -634,7 +636,9 @@ Item {
                 x: 24
                 width: parent.width - 48
                 wrapMode: Text.WordWrap
-                text: qsTr("Sua playlist está vazia. Para pôr músicas nela, use “Adicionar à playlist” no menu (⋯) de qualquer música.")
+                // Só quando aparece: o "⋯" não existe na Segoe UI, e procurá-lo nas outras fontes do Windows congelava
+                // a tela por uns 300 ms na primeira playlist aberta, mesmo com o aviso invisível.
+                text: visible ? qsTr("Sua playlist está vazia. Para pôr músicas nela, use “Adicionar à playlist” no menu (⋯) de qualquer música.") : ""
                 color: Theme.textSecondary
                 font.pixelSize: 14
             }

@@ -184,7 +184,7 @@ Rectangle {
                     iconSize: 16
                     strokePath: Icons.refreshS
                     tooltip: qsTr("Atualizar")
-                    onClicked: root.load()
+                    onClicked: { App.api.clearCache(); root.load() }
                 }
             }
         }

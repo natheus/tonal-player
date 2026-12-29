@@ -45,7 +45,8 @@ Flickable {
         case "track":
             return { kind: "track", id: obj.id, uri: obj.uri, title: obj.name,
                      subtitle: Theme.joinNames(obj.artists), imageUrl: Theme.bestImage(obj.album.images, 300),
-                     albumId: obj.album.id }
+                     albumId: obj.album.id, name: obj.name, artists: obj.artists, album: obj.album.name,
+                     coverUrl: Theme.bestImage(obj.album.images, 64), durationMs: obj.duration_ms }
         }
         return null
     }
@@ -60,7 +61,7 @@ Flickable {
         if (item.kind === "liked") App.player.playContext(Nav.likedSongsUri())
         else if (item.kind === "track") {
             const uris = list.map(t => t.uri)
-            App.player.playUris(uris, uris.indexOf(item.uri))
+            App.player.playUris(uris, uris.indexOf(item.uri), item)
         } else App.player.playContext(item.uri)
     }
 

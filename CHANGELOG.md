@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Faster response:** clicking a track or pressing next changes the title, cover and progress bar right away
+  instead of after Spotify's reply. Going back to a page you just visited is nearly instant and makes fewer
+  requests, and the first playlist you open no longer freezes the window for a moment.
 - **Spotify usage quota:** when your developer account runs out of requests, Tonal now says so and stops calling
   that feature until Spotify allows it again, instead of repeating the request. Creating a playlist from setlists
   stops with a message rather than producing an incomplete one.

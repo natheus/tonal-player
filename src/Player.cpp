@@ -42,8 +42,10 @@ QString joinArtists(const QJsonArray &artists)
     return names.join(QStringLiteral(", "));
 }
 
+// Faixa da API no formato da fila e do showTrack.
 QVariantMap simplifyItem(const QJsonObject &item)
 {
+    QVariantList artistList;
     QVariantMap m;
     m.insert(QStringLiteral("name"), item.value(QStringLiteral("name")).toString());
     m.insert(QStringLiteral("uri"), item.value(QStringLiteral("uri")).toString());
@@ -51,12 +53,31 @@ QVariantMap simplifyItem(const QJsonObject &item)
     if (item.contains(QStringLiteral("album"))) {
         const QJsonObject album = item.value(QStringLiteral("album")).toObject();
         m.insert(QStringLiteral("artists"), joinArtists(item.value(QStringLiteral("artists")).toArray()));
-        m.insert(QStringLiteral("coverUrl"), pickImage(album.value(QStringLiteral("images")).toArray(), 64));
+        for (const QJsonValue &a : item.value(QStringLiteral("artists")).toArray()) {
+            const QJsonObject artist = a.toObject();
+            artistList << QVariantMap {
+                { QStringLiteral("name"), artist.value(QStringLiteral("name")).toString() },
+                { QStringLiteral("id"), artist.value(QStringLiteral("id")).toString() },
+                { QStringLiteral("uri"), artist.value(QStringLiteral("uri")).toString() },
+            };
+        }
+        const QJsonArray images = album.value(QStringLiteral("images")).toArray();
+        m.insert(QStringLiteral("albumName"), album.value(QStringLiteral("name")).toString());
+        m.insert(QStringLiteral("albumUri"), album.value(QStringLiteral("uri")).toString());
+        m.insert(QStringLiteral("coverUrl"), pickImage(images, 64));
+        m.insert(QStringLiteral("coverUrlLarge"), pickImage(images, 300));
     } else { // episódio de podcast
         const QJsonObject show = item.value(QStringLiteral("show")).toObject();
-        m.insert(QStringLiteral("artists"), show.value(QStringLiteral("name")).toString());
-        m.insert(QStringLiteral("coverUrl"), pickImage(item.value(QStringLiteral("images")).toArray(), 64));
+        const QString name = show.value(QStringLiteral("name")).toString();
+        const QJsonArray images = item.value(QStringLiteral("images")).toArray();
+        artistList << QVariantMap { { QStringLiteral("name"), name } };
+        m.insert(QStringLiteral("artists"), name);
+        m.insert(QStringLiteral("albumName"), name);
+        m.insert(QStringLiteral("albumUri"), show.value(QStringLiteral("uri")).toString());
+        m.insert(QStringLiteral("coverUrl"), pickImage(images, 64));
+        m.insert(QStringLiteral("coverUrlLarge"), pickImage(images, 300));
     }
+    m.insert(QStringLiteral("artistList"), artistList);
     return m;
 }
 
@@ -151,10 +172,15 @@ void Player::refresh()
     m_api->get(QStringLiteral("/me/player"), { { QStringLiteral("additional_types"), QStringLiteral("episode") } },
                [this](int status, const QJsonDocument &doc) {
         m_requestInFlight = false;
+        bool stale = false;
         if (status == 200 && doc.isObject())
-            applyState(doc.object());
-        else if (status == 204)
+            stale = !applyState(doc.object());
+        else if (status == 204 && !(stale = !m_staleUris.isEmpty() && !m_staleDeadline.hasExpired()))
             clearState(); // nada tocando em nenhum dispositivo
+        if (stale) { // o Spotify ainda não registrou a troca de faixa
+            m_pollTimer.start(400);
+            return;
+        }
         scheduleNextPoll();
     });
 }
@@ -176,41 +202,77 @@ void Player::refreshSoon(int ms)
         m_pollTimer.start(ms);
 }
 
-void Player::applyState(const QJsonObject &obj)
+void Player::showTrack(const QVariantMap &track)
+{
+    m_trackUri = track.value(QStringLiteral("uri")).toString();
+    m_trackName = track.value(QStringLiteral("name")).toString();
+    m_durationMs = track.value(QStringLiteral("durationMs")).toInt();
+    m_artists = track.value(QStringLiteral("artistList")).toList();
+    m_albumName = track.value(QStringLiteral("albumName")).toString();
+    m_albumUri = track.value(QStringLiteral("albumUri")).toString();
+    m_coverUrl = track.value(QStringLiteral("coverUrl")).toString();
+    m_coverUrlLarge = track.value(QStringLiteral("coverUrlLarge")).toString();
+    emit trackChanged();
+}
+
+// Mostra já a faixa que o comando vai tocar; o próximo refresh() confirma ou corrige.
+void Player::expectTrack(const QVariantMap &track)
+{
+    const QString uri = track.value(QStringLiteral("uri")).toString();
+    if (uri != m_trackUri) {
+        if (m_staleDeadline.hasExpired())
+            m_staleUris.clear();
+        m_staleUris.removeAll(uri);
+        if (!m_trackUri.isEmpty())
+            m_staleUris << m_trackUri;
+        m_staleDeadline.setRemainingTime(4000);
+        m_unconfirmed = true;
+        showTrack(track);
+        if (m_liked) { // ainda não sabemos se esta está nas curtidas
+            m_liked = false;
+            emit likedChanged();
+        }
+    }
+    m_isPlaying = true;
+    m_tickTimer.start();
+    setPositionBase(0);
+    emit stateChanged();
+}
+
+void Player::previewTrack(const QVariantMap &track, const QString &contextUri)
+{
+    // Sem dispositivo o comando pode falhar: aí quem muda a tela é a resposta do Spotify.
+    if (track.value(QStringLiteral("uri")).toString().isEmpty() || targetDeviceForPlay().isEmpty())
+        return;
+    const QString albumId = track.value(QStringLiteral("albumId")).toString();
+    const QString cover = track.value(QStringLiteral("coverUrl")).toString();
+    m_contextUri = contextUri;
+    ++m_queueSerial;
+    expectTrack({
+        { QStringLiteral("uri"), track.value(QStringLiteral("uri")) },
+        { QStringLiteral("name"), track.value(QStringLiteral("name")) },
+        { QStringLiteral("durationMs"), track.value(QStringLiteral("durationMs")) },
+        { QStringLiteral("artistList"), track.value(QStringLiteral("artists")) },
+        { QStringLiteral("albumName"), track.value(QStringLiteral("album")) },
+        { QStringLiteral("albumUri"), albumId.isEmpty() ? QString() : QStringLiteral("spotify:album:") + albumId },
+        { QStringLiteral("coverUrl"), cover },
+        { QStringLiteral("coverUrlLarge"), cover }, // a grande vem com a confirmação
+    });
+}
+
+// false = resposta atrasada, ainda com a faixa de antes do último comando (nada foi aplicado).
+bool Player::applyState(const QJsonObject &obj)
 {
     const QJsonObject item = obj.value(QStringLiteral("item")).toObject();
     const QString uri = item.value(QStringLiteral("uri")).toString();
 
-    if (uri != m_trackUri) {
-        m_trackUri = uri;
-        m_trackName = item.value(QStringLiteral("name")).toString();
-        m_durationMs = item.value(QStringLiteral("duration_ms")).toInt();
-        m_artists.clear();
+    if (uri != m_trackUri && m_staleUris.contains(uri) && !m_staleDeadline.hasExpired())
+        return false;
+    m_staleUris.clear();
 
-        QJsonArray images;
-        if (item.contains(QStringLiteral("album"))) {
-            const QJsonObject album = item.value(QStringLiteral("album")).toObject();
-            m_albumName = album.value(QStringLiteral("name")).toString();
-            m_albumUri = album.value(QStringLiteral("uri")).toString();
-            images = album.value(QStringLiteral("images")).toArray();
-            for (const QJsonValue &a : item.value(QStringLiteral("artists")).toArray()) {
-                const QJsonObject artist = a.toObject();
-                m_artists << QVariantMap {
-                    { QStringLiteral("name"), artist.value(QStringLiteral("name")).toString() },
-                    { QStringLiteral("id"), artist.value(QStringLiteral("id")).toString() },
-                    { QStringLiteral("uri"), artist.value(QStringLiteral("uri")).toString() },
-                };
-            }
-        } else {
-            const QJsonObject show = item.value(QStringLiteral("show")).toObject();
-            m_albumName = show.value(QStringLiteral("name")).toString();
-            m_albumUri = show.value(QStringLiteral("uri")).toString();
-            images = item.value(QStringLiteral("images")).toArray();
-            m_artists << QVariantMap { { QStringLiteral("name"), m_albumName } };
-        }
-        m_coverUrl = pickImage(images, 64);
-        m_coverUrlLarge = pickImage(images, 300);
-        emit trackChanged();
+    if (uri != m_trackUri || m_unconfirmed) {
+        m_unconfirmed = false;
+        showTrack(simplifyItem(item));
         checkLiked();
         refreshQueue();
     }
@@ -239,6 +301,7 @@ void Player::applyState(const QJsonObject &obj)
         m_tickTimer.start();
     else
         m_tickTimer.stop();
+    return true;
 }
 
 void Player::clearState()
@@ -284,8 +347,9 @@ void Player::checkLiked()
 
 void Player::refreshQueue()
 {
-    m_api->get(QStringLiteral("/me/player/queue"), {}, [this](int status, const QJsonDocument &doc) {
-        if (status != 200)
+    const int serial = ++m_queueSerial;
+    m_api->get(QStringLiteral("/me/player/queue"), {}, [this, serial](int status, const QJsonDocument &doc) {
+        if (status != 200 || serial != m_queueSerial)
             return;
         m_queue.clear();
         for (const QJsonValue &v : doc.object().value(QStringLiteral("queue")).toArray())
@@ -408,6 +472,8 @@ void Player::sendPlay(const QJsonObject &body, const QString &deviceId, bool ret
             sendPlay(body, m_localDeviceId, true);
             return;
         }
+        if (status >= 300)
+            m_staleUris.clear(); // não trocou: o refresh volta a mostrar o que está tocando
         if (status == 404)
             emit message(tr("Nenhum dispositivo disponível. O motor de áudio está rodando?"));
         else if (status == 403)
@@ -447,7 +513,18 @@ void Player::togglePlay()
 
 void Player::next()
 {
-    m_api->post(QStringLiteral("/me/player/next"), {}, {}, [this](int, const QJsonDocument &) { refreshSoon(400); });
+    // A próxima já está na fila: mostra na hora. Repetindo a faixa, a fila não diz o que vem.
+    if (!m_queue.isEmpty() && !m_activeDeviceId.isEmpty() && m_repeatMode != QLatin1String("track")) {
+        const QVariantMap track = m_queue.takeFirst().toMap();
+        ++m_queueSerial; // uma resposta a caminho ainda traria a fila de antes
+        emit queueChanged();
+        expectTrack(track);
+    }
+    m_api->post(QStringLiteral("/me/player/next"), {}, {}, [this](int status, const QJsonDocument &) {
+        if (status >= 300)
+            m_staleUris.clear();
+        refreshSoon(400);
+    });
 }
 
 void Player::previous()
@@ -523,7 +600,8 @@ void Player::toggleLike()
         m_api->del(QStringLiteral("/me/library"), q, {}, done);
 }
 
-void Player::playContext(const QString &contextUri, const QString &offsetUri, int offsetIndex)
+void Player::playContext(const QString &contextUri, const QString &offsetUri, int offsetIndex,
+                         const QVariantMap &track)
 {
     m_resumeBody = {};
     m_lastUris.clear();
@@ -532,10 +610,11 @@ void Player::playContext(const QString &contextUri, const QString &offsetUri, in
         body.insert(QStringLiteral("offset"), QJsonObject { { QStringLiteral("uri"), offsetUri } });
     else if (offsetIndex >= 0)
         body.insert(QStringLiteral("offset"), QJsonObject { { QStringLiteral("position"), offsetIndex } });
+    previewTrack(track, contextUri);
     sendPlay(body, targetDeviceForPlay());
 }
 
-void Player::playUris(const QStringList &uris, int offsetIndex)
+void Player::playUris(const QStringList &uris, int offsetIndex, const QVariantMap &track)
 {
     m_resumeBody = {};
     if (uris.isEmpty())
@@ -548,6 +627,7 @@ void Player::playUris(const QStringList &uris, int offsetIndex)
         { QStringLiteral("uris"), QJsonArray::fromStringList(window) },
         { QStringLiteral("offset"), QJsonObject { { QStringLiteral("position"), offsetIndex - start } } },
     };
+    previewTrack(track, {});
     sendPlay(body, targetDeviceForPlay());
 }
 

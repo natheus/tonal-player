@@ -2,7 +2,9 @@
 
 #include <QJSEngine>
 #include <QJSValue>
+#include <QCache>
 #include <QDateTime>
+#include <QDeadlineTimer>
 #include <QHash>
 #include <QJsonDocument>
 #include <QObject>
@@ -18,6 +20,7 @@ class AuthManager;
 // - injeta o Bearer token
 // - renova o token automaticamente em 401
 // - respeita Retry-After em 429 e, com a cota esgotada (QUOTA_EXCEEDED), para de chamar o endpoint até ela voltar
+// - guarda por 2 min as respostas pedidas pelas páginas, para voltar a uma delas sem baixar tudo de novo
 // - expõe call() para o QML com callback JavaScript
 class SpotifyApi : public QObject
 {
@@ -42,6 +45,8 @@ public:
     Q_INVOKABLE void call(const QString &method, const QString &path,
                           const QVariantMap &query = {}, const QVariant &body = {},
                           const QJSValue &callback = {});
+    // Esquece as respostas guardadas (botão "Atualizar" da biblioteca).
+    Q_INVOKABLE void clearCache();
 
 signals:
     void rateLimitedChanged();
@@ -56,6 +61,13 @@ private:
         QByteArray body;
         Callback cb;
         int attempts = 0;
+        bool cacheable = false;
+        int cacheEpoch = 0;
+    };
+
+    struct Cached {
+        QByteArray data;            // JSON comprimido
+        QDeadlineTimer expires;
     };
 
     QUrl buildUrl(const QString &path, const QVariantMap &query) const;
@@ -69,5 +81,9 @@ private:
     QPointer<QJSEngine> m_engine;
     QList<Pending> m_waiting;   // aguardando refresh do token
     QHash<QString, QDateTime> m_blockedUntil;   // endpoint sem cota → quando volta
+    // Limitado em bytes, não em itens. Qualquer edição (curtir, mexer em playlist...) esvazia tudo, e a
+    // "época" impede guardar uma resposta pedida antes dela.
+    QCache<QUrl, Cached> m_cache { 1024 * 1024 };
+    int m_cacheEpoch = 0;
     bool m_rateLimited = false;
 };

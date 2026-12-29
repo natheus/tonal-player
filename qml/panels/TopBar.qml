@@ -168,7 +168,7 @@ Item {
             visible: App.librespot.state !== Librespot.Ready && root.width > 1100
             height: 32
             radius: 16
-            width: Math.min(260, engineLabel.implicitWidth + 36)
+            width: Math.min(260, engineLabel.implicitWidth + 40)
             color: Theme.elevated
             Rectangle {
                 id: dot

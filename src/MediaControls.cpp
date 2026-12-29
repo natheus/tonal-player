@@ -372,8 +372,9 @@ void MediaControls::sync()
     d->updateThumbButtons(p->hasTrack(), p->isPlaying());
     if (!d->smtc)
         return;
-    if (p->trackUri() != m_shownTrack) {
-        m_shownTrack = p->trackUri();
+    // A capa entra na comparação: a faixa pode aparecer antes de a imagem grande chegar.
+    if (const QString shown = p->trackUri() + p->coverUrlLarge(); shown != m_shownTrack) {
+        m_shownTrack = shown;
         m_shownStatus = -1; // faixa nova: manda o estado e a linha do tempo de novo
         wrl::ComPtr<media::ISystemMediaTransportControlsDisplayUpdater> updater;
         wrl::ComPtr<media::IMusicDisplayProperties> music;

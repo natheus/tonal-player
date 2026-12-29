@@ -261,7 +261,7 @@ Flickable {
                     showAlbum: false
                     isCurrent: App.player.trackUri === modelData.uri
                     isPlaying: App.player.isPlaying
-                    onPlay: App.player.playUris(root.popular.map(t => t.uri), index)
+                    onPlay: App.player.playUris(root.popular.map(t => t.uri), index, modelData)
                     onArtistClicked: if (modelData.artists[0].id !== root.artistId) Nav.go("artist", { id: modelData.artists[0].id })
                     onAlbumClicked: Nav.go("album", { id: modelData.albumId })
                     onMenuRequested: (mx, my) => Nav.trackMenuRequested(

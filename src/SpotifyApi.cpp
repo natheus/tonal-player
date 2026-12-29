@@ -6,6 +6,7 @@
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
 #include <QNetworkRequest>
+#include <QSslConfiguration>
 #include <QTimer>
 #include <QUrlQuery>
 #include <QJsonArray>
@@ -46,6 +47,7 @@ SpotifyApi::SpotifyApi(QNetworkAccessManager *nam, AuthManager *auth, QObject *p
     connect(m_auth, &AuthManager::tokenRefreshed, this, &SpotifyApi::flushWaiting);
     // Outro app do painel pode ser de outra conta de desenvolvedor, com outra cota.
     connect(m_auth, &AuthManager::clientIdChanged, this, [this] { m_blockedUntil.clear(); });
+    connect(m_auth, &AuthManager::authenticatedChanged, this, &SpotifyApi::clearCache);
 }
 
 QUrl SpotifyApi::buildUrl(const QString &path, const QVariantMap &query) const
@@ -120,7 +122,26 @@ void SpotifyApi::call(const QString &method, const QString &path, const QVariant
 
     const QByteArray verb = method.toUpper().toLatin1();
     const QByteArray payload = doc.isNull() ? QByteArray() : doc.toJson(QJsonDocument::Compact);
-    enqueue({verb, buildUrl(path, query), payload, std::move(cb)});
+    Pending p { verb, buildUrl(path, query), payload, std::move(cb) };
+    // O que muda enquanto se ouve (player, histórico) e o coração de salvo ficam sempre frescos.
+    p.cacheable = verb == "GET" && !p.url.path().startsWith(QLatin1String("/v1/me/player"))
+                  && !p.url.path().endsWith(QLatin1String("/contains"));
+    if (p.cacheable && m_auth->isAuthenticated()) {
+        if (const Cached *hit = m_cache.object(p.url); hit && !hit->expires.hasExpired()) {
+            // Adiado: quem chama conta com a resposta depois do retorno, como na rede.
+            QTimer::singleShot(0, this, [cb = std::move(p.cb), data = hit->data] {
+                cb(200, QJsonDocument::fromJson(qUncompress(data)));
+            });
+            return;
+        }
+    }
+    enqueue(std::move(p));
+}
+
+void SpotifyApi::clearCache()
+{
+    m_cache.clear();
+    ++m_cacheEpoch;
 }
 
 void SpotifyApi::enqueue(Pending p)
@@ -131,6 +152,12 @@ void SpotifyApi::enqueue(Pending p)
         return;
     }
     if (!m_auth->hasValidAccessToken()) {
+        if (m_waiting.isEmpty()) {
+            // Abre a conexão com a API enquanto o token é renovado: os pedidos saem assim que ele chegar.
+            QSslConfiguration ssl = QSslConfiguration::defaultConfiguration();
+            ssl.setAllowedNextProtocols({ QSslConfiguration::ALPNProtocolHTTP2, QSslConfiguration::NextProtocolHttp1_1 });
+            m_nam->connectToHostEncrypted(QUrl(QString::fromLatin1(kApiBase)).host(), 443, ssl);
+        }
         m_waiting.append(std::move(p));
         m_auth->refresh();
         return;
@@ -194,10 +221,18 @@ void SpotifyApi::send(Pending p)
         reply = m_nam->sendCustomRequest(req, p.verb, p.body);
 
     p.attempts++;
-    connect(reply, &QNetworkReply::finished, this, [this, reply, p, endpoint]() mutable {
+    p.cacheEpoch = m_cacheEpoch;
+    const bool edits = p.verb != "GET" && !p.url.path().startsWith(QLatin1String("/v1/me/player"));
+    connect(reply, &QNetworkReply::finished, this, [this, reply, p, endpoint, edits]() mutable {
         reply->deleteLater();
         const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
         const QByteArray data = reply->readAll();
+        if (edits)
+            clearCache();
+        if (status == 200 && p.cacheable && p.cacheEpoch == m_cacheEpoch) {
+            auto *entry = new Cached { qCompress(data, 1), QDeadlineTimer(2 * 60 * 1000) };
+            m_cache.insert(p.url, entry, entry->data.size());
+        }
 
         if (status == 401 && p.attempts < 2) {
             // token expirou antes do previsto: renova e repete
