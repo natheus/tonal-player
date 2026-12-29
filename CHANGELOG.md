@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.6.0 (December 2026)
 
 - **Playlist covers:** click the cover of one of your playlists (or use its ⋯ menu) to pick an image from your
   computer. Tonal crops it to a square and shrinks it to what Spotify accepts. The first time, Spotify asks you to
