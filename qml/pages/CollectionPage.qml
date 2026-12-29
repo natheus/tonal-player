@@ -121,7 +121,8 @@ Item {
             root.isOwner = !!(Nav.me && p.owner && p.owner.id === Nav.me.id)
             root.owned = root.isOwner || !!p.collaborative
             root.snapshotId = p.snapshot_id || ""
-            // Fev/2026: o conteúdo vem em "items" (antes "tracks") e só para playlists suas/colaborativas.
+            // O conteúdo vem em "items" (antes de fev/2026, "tracks"). Desde dez/2026 vem também para playlists
+            // de outras pessoas, conforme a visibilidade delas; sem ele, a página mostra o aviso.
             const page = p.items || p.tracks
             if (page && page.items) {
                 root.totalTracks = page.total
@@ -557,7 +558,7 @@ Item {
                     wrapMode: Text.WordWrap
                     color: Theme.textSecondary
                     font.pixelSize: 14
-                    text: qsTr("O Spotify só libera a lista de faixas de playlists suas ou colaborativas para apps em modo de desenvolvimento. Você ainda pode tocar esta playlist com o botão acima, e as faixas aparecem na fila e no player.")
+                    text: qsTr("O Spotify não liberou a lista de faixas desta playlist. Você ainda pode tocar esta playlist com o botão acima, e as faixas aparecem na fila e no player.")
                 }
             }
 

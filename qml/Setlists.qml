@@ -204,6 +204,7 @@ QtObject {
             const uris = new Array(queries.length)
             let started = 0
             let finished = 0
+            let aborted = false
             const report = function() {
                 setlists.progress = qsTr("Procurando as músicas no Spotify: %1 de %2").arg(finished).arg(queries.length)
             }
@@ -211,7 +212,13 @@ QtObject {
             const next = function() {
                 if (started >= queries.length) return
                 const index = started++
-                setlists.findTrack(queries[index], function(uri) {
+                setlists.findTrack(queries[index], function(uri, limited) {
+                    if (aborted) return
+                    if (limited) {   // sem cota, as buscas restantes também falhariam: a playlist sairia incompleta
+                        aborted = true
+                        setlists.fail(qsTr("O Spotify limitou as buscas por um tempo e a playlist não foi criada. Tente de novo mais tarde."))
+                        return
+                    }
                     uris[index] = uri
                     ++finished
                     report()
@@ -232,17 +239,17 @@ QtObject {
         return data.tracks.items[0] ? data.tracks.items[0].uri : ""
     }
 
-    // Busca com filtros de faixa e artista e, se não achar, em texto livre.
+    // Busca com filtros de faixa e artista e, se não achar, em texto livre. done(uri, limitado): limitado = 429.
     function findTrack(query, done) {
         App.api.call("GET", "/search", { q: "track:" + query.name + " artist:" + query.artist, type: "track", limit: 1 },
                      null, function(status, data) {
             const uri = setlists.firstUri(status, data)
-            if (uri) {
-                done(uri)
+            if (uri || status === 429) {
+                done(uri, status === 429)
                 return
             }
             App.api.call("GET", "/search", { q: query.name + " " + query.artist, type: "track", limit: 1 }, null,
-                         function(status2, data2) { done(setlists.firstUri(status2, data2)) })
+                         function(status2, data2) { done(setlists.firstUri(status2, data2), status2 === 429) })
         })
     }
 

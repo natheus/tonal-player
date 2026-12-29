@@ -44,6 +44,8 @@ SpotifyApi::SpotifyApi(QNetworkAccessManager *nam, AuthManager *auth, QObject *p
     : QObject(parent), m_nam(nam), m_auth(auth)
 {
     connect(m_auth, &AuthManager::tokenRefreshed, this, &SpotifyApi::flushWaiting);
+    // Outro app do painel pode ser de outra conta de desenvolvedor, com outra cota.
+    connect(m_auth, &AuthManager::clientIdChanged, this, [this] { m_blockedUntil.clear(); });
 }
 
 QUrl SpotifyApi::buildUrl(const QString &path, const QVariantMap &query) const
@@ -147,8 +149,37 @@ void SpotifyApi::flushWaiting(bool tokenOk)
     }
 }
 
+// Verbo + caminho sem os ids ("GET /v1/playlists/*"): o Spotify conta a cota por endpoint, não por item.
+QString SpotifyApi::endpointKey(const QByteArray &verb, const QUrl &url)
+{
+    QStringList parts = url.path().split(QLatin1Char('/'));
+    for (QString &part : parts) {
+        if (part.size() == 22)   // ids do Spotify: 22 caracteres em base 62
+            part = QStringLiteral("*");
+    }
+    return QString::fromLatin1(verb) + QLatin1Char(' ') + parts.join(QLatin1Char('/'));
+}
+
 void SpotifyApi::send(Pending p)
 {
+    const QString endpoint = endpointKey(p.verb, p.url);
+    if (const auto it = m_blockedUntil.constFind(endpoint); it != m_blockedUntil.constEnd()) {
+        const qint64 left = QDateTime::currentDateTimeUtc().secsTo(it.value());
+        if (left > 0) {
+            // Adiado: quem chama pode encadear o próximo pedido no callback.
+            QTimer::singleShot(0, this, [this, p, endpoint, left] {
+                if (p.cb)
+                    p.cb(429, {});
+                // O polling e as consultas a cada faixa ficam em silêncio: o aviso já saiu quando a cota acabou.
+                if (!endpoint.startsWith(QLatin1String("GET /v1/me/player"))
+                    && endpoint != QLatin1String("GET /v1/me/library/contains"))
+                    emit quotaExceeded(int(left));
+            });
+            return;
+        }
+        m_blockedUntil.erase(it);
+    }
+
     QNetworkRequest req(p.url);
     req.setRawHeader("Authorization", "Bearer " + m_auth->accessToken().toLatin1());
     req.setRawHeader("Accept", "application/json");
@@ -163,7 +194,7 @@ void SpotifyApi::send(Pending p)
         reply = m_nam->sendCustomRequest(req, p.verb, p.body);
 
     p.attempts++;
-    connect(reply, &QNetworkReply::finished, this, [this, reply, p]() mutable {
+    connect(reply, &QNetworkReply::finished, this, [this, reply, p, endpoint]() mutable {
         reply->deleteLater();
         const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
         const QByteArray data = reply->readAll();
@@ -174,8 +205,16 @@ void SpotifyApi::send(Pending p)
             m_auth->refresh();
             return;
         }
-        if (status == 429 && p.attempts < 4) {
-            const int retryAfter = qBound(1, reply->rawHeader("Retry-After").toInt(), 60);
+        // Cota esgotada (ou uma espera longa demais para segurar o pedido): repetir não adianta e só gasta mais.
+        const int retryAfter = qBound(1, reply->rawHeader("Retry-After").toInt(), 24 * 3600);
+        const bool quota = status == 429
+            && (retryAfter > 60
+                || QJsonDocument::fromJson(data).object().value(QStringLiteral("error")).toObject()
+                           .value(QStringLiteral("reason")).toString() == QLatin1String("QUOTA_EXCEEDED"));
+        const int blockedFor = qMax(60, retryAfter);
+        if (quota)
+            m_blockedUntil.insert(endpoint, QDateTime::currentDateTimeUtc().addSecs(blockedFor));
+        if (status == 429 && !quota && p.attempts < 4) {
             if (!m_rateLimited) {
                 m_rateLimited = true;
                 emit rateLimitedChanged();
@@ -205,5 +244,7 @@ void SpotifyApi::send(Pending p)
 
         if (p.cb)
             p.cb(status, data.isEmpty() ? QJsonDocument() : QJsonDocument::fromJson(data));
+        if (quota)   // depois do callback: o aviso da cota fica no lugar do erro genérico da página
+            emit quotaExceeded(blockedFor);
     });
 }

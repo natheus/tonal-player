@@ -16,7 +16,7 @@ GoogleTranslate::GoogleTranslate(QNetworkAccessManager *nam, QObject *parent)
 {
 }
 
-void GoogleTranslate::translate(const QStringList &texts, const QString &targetLang, DeepL::Done done)
+void GoogleTranslate::translateLines(const QStringList &texts, const QString &targetLang, DeepL::Done done)
 {
     QUrl url(QStringLiteral("https://translate.googleapis.com/translate_a/t"));
     // "PT-BR" (formato do DeepL) → "pt": o português do Google já é o do Brasil.

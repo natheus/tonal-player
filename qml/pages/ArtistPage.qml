@@ -115,7 +115,7 @@ Flickable {
 
     onReleaseFilterChanged: if (showAllReleases) loadMoreReleases()
 
-    // O endpoint de "top tracks" saiu do modo de desenvolvimento em fev/2026.
+    // O endpoint de "top tracks" não existe para apps pessoais (saiu em fev/2026 e não voltou em dez/2026).
     // A busca por artist:"Nome" devolve as faixas mais relevantes do artista, o que dá um resultado parecido.
     function loadPopular(s) {
         App.api.call("GET", "/search", { q: "artist:\"" + name + "\"", type: "track", limit: 10 }, null, function(status, data) {

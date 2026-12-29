@@ -429,9 +429,9 @@ void Lyrics::requestTranslation(const QStringList &sources, const QString &targe
         setTranslationStatus(useDeepL && (status == 401 || status == 403) ? NeedsKey : TranslationFailed);
     };
     if (useDeepL)
-        m_deepl->translate(sources, target, done);
+        m_deepl->translateLines(sources, target, done);
     else
-        m_google->translate(sources, target, done);
+        m_google->translateLines(sources, target, done);
 }
 
 void Lyrics::finishTranslation(const QStringList &sources, const QStringList &translated,

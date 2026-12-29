@@ -34,7 +34,7 @@ public:
 
     // targetLang: "PT-BR", "EN-US"... Cada texto é traduzido sozinho (split_sentences = 0), o que mantém uma
     // tradução por linha da letra.
-    void translate(const QStringList &texts, const QString &targetLang, Done done);
+    void translateLines(const QStringList &texts, const QString &targetLang, Done done);
 
     static QString errorText(int status, QNetworkReply *reply);
 

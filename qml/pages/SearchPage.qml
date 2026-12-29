@@ -65,7 +65,7 @@ Flickable {
         if (query === "") return
         const serial = ++requestSerial
         loading = true
-        // Em modo de desenvolvimento a API devolve no máximo 10 itens por tipo.
+        // Para apps pessoais (Personal tier) a API devolve no máximo 10 itens por tipo.
         App.api.call("GET", "/search", { q: query, type: "track,artist,album,playlist", limit: 10 }, null,
                      function(status, data) {
             if (serial !== root.requestSerial) return   // resposta de uma busca antiga

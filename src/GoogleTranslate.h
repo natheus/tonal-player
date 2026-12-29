@@ -21,7 +21,8 @@ public:
 
     // Mesma assinatura do DeepL: traduções e idiomas detectados ("en", "pt"...) na ordem dos textos. Todas as
     // linhas vão num pedido só.
-    void translate(const QStringList &texts, const QString &targetLang, DeepL::Done done);
+    // (não pode se chamar "translate": o lupdate do Qt 6.12 o confunde com o do Qt e perde os tr() do corpo)
+    void translateLines(const QStringList &texts, const QString &targetLang, DeepL::Done done);
 
 private:
     QNetworkAccessManager *m_nam;

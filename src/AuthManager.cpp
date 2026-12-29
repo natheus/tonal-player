@@ -335,13 +335,18 @@ void AuthManager::requestToken(const QByteArray &formBody, bool isRefresh)
                 obj.value(QStringLiteral("error")).toString(reply->errorString()));
             if (isRefresh) {
                 m_refreshing = false;
-                // Refresh token revogado/expirado: precisa logar de novo.
-                if (status == 400 || status == 401) {
-                    setError(tr("Sessão expirada, faça login de novo."));
+                const QString code = obj.value(QStringLiteral("error")).toString();
+                if ((status == 400 || status == 401) && !code.isEmpty()) {
+                    // Desde jul/2026 o refresh token vence 6 meses depois do login (renovar o access token não
+                    // estende o prazo) e a resposta é invalid_grant. invalid_client: o app saiu do painel.
+                    setError(code == QLatin1String("invalid_client")
+                                 ? tr("O Spotify não reconhece mais o seu Client ID. Confira o app no painel do Spotify.")
+                                 : tr("A autorização do Spotify venceu (ela dura 6 meses) ou foi cancelada. Entre de novo."));
                     logout();
                 } else {
-                    // Erro de rede: tenta de novo em 30 s.
-                    m_refreshTimer.start(30 * 1000);
+                    // Sem rede, limite de pedidos ou servidor fora: o token ainda pode valer, tenta de novo.
+                    const int wait = qBound(30, reply->rawHeader("Retry-After").toInt(), 3600);
+                    m_refreshTimer.start(wait * 1000);
                 }
                 emit tokenRefreshed(false);
             } else {

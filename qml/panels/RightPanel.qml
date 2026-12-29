@@ -12,7 +12,7 @@ Rectangle {
     readonly property var player: App.player
 
     Item {
-        id: header
+        id: panelHeader
         width: parent.width
         height: 56
 
@@ -42,7 +42,7 @@ Rectangle {
     // ---------------------------------------------------- Tocando agora
     Flickable {
         visible: Nav.rightPanel === "nowplaying"
-        anchors.top: header.bottom
+        anchors.top: panelHeader.bottom
         anchors.bottom: parent.bottom
         anchors.left: parent.left
         anchors.right: parent.right
@@ -147,7 +147,7 @@ Rectangle {
     ListView {
         id: queueList
         visible: Nav.rightPanel === "queue"
-        anchors.top: header.bottom
+        anchors.top: panelHeader.bottom
         anchors.bottom: parent.bottom
         anchors.left: parent.left
         anchors.right: parent.right

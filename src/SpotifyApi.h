@@ -2,6 +2,8 @@
 
 #include <QJSEngine>
 #include <QJSValue>
+#include <QDateTime>
+#include <QHash>
 #include <QJsonDocument>
 #include <QObject>
 #include <QPointer>
@@ -15,7 +17,7 @@ class AuthManager;
 // Cliente fino da Spotify Web API (https://api.spotify.com/v1).
 // - injeta o Bearer token
 // - renova o token automaticamente em 401
-// - respeita Retry-After em 429
+// - respeita Retry-After em 429 e, com a cota esgotada (QUOTA_EXCEEDED), para de chamar o endpoint até ela voltar
 // - expõe call() para o QML com callback JavaScript
 class SpotifyApi : public QObject
 {
@@ -44,6 +46,8 @@ public:
 signals:
     void rateLimitedChanged();
     void unauthorized();
+    // A cota da conta de desenvolvedor acabou para um endpoint; volta em "seconds" segundos.
+    void quotaExceeded(int seconds);
 
 private:
     struct Pending {
@@ -58,10 +62,12 @@ private:
     void enqueue(Pending p);
     void send(Pending p);
     void flushWaiting(bool tokenOk);
+    static QString endpointKey(const QByteArray &verb, const QUrl &url);
 
     QNetworkAccessManager *m_nam;
     AuthManager *m_auth;
     QPointer<QJSEngine> m_engine;
     QList<Pending> m_waiting;   // aguardando refresh do token
+    QHash<QString, QDateTime> m_blockedUntil;   // endpoint sem cota → quando volta
     bool m_rateLimited = false;
 };

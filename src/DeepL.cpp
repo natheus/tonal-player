@@ -108,7 +108,7 @@ void DeepL::storeApiKey(const QString &key)
     emit apiKeyChanged();
 }
 
-void DeepL::translate(const QStringList &texts, const QString &targetLang, Done done)
+void DeepL::translateLines(const QStringList &texts, const QString &targetLang, Done done)
 {
     if (m_apiKey.isEmpty()) {
         done(tr("Falta a chave do DeepL."), 403, {}, {});

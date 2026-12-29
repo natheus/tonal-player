@@ -300,6 +300,15 @@ ApplicationWindow {
         function onToast(text) { toast.show(text) }
     }
 
+    Connections {
+        target: App.api
+        function onQuotaExceeded(seconds) {
+            const wait = seconds >= 3600 ? qsTr("%1 h").arg(Math.ceil(seconds / 3600))
+                                         : qsTr("%1 min").arg(Math.ceil(seconds / 60))
+            toast.show(qsTr("O Spotify atingiu o limite de uso do seu app. Este recurso volta em cerca de %1.").arg(wait))
+        }
+    }
+
     // ------------------------------------------------------------ toast
     Connections {
         target: App.player

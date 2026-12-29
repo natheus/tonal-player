@@ -103,8 +103,12 @@
         <translation>You&apos;re logged in. You can close this tab and go back to Tonal.</translation>
     </message>
     <message>
-        <source>Sessão expirada, faça login de novo.</source>
-        <translation>Your session expired. Please log in again.</translation>
+        <source>O Spotify não reconhece mais o seu Client ID. Confira o app no painel do Spotify.</source>
+        <translation>Spotify no longer recognizes your Client ID. Check the app in the Spotify dashboard.</translation>
+    </message>
+    <message>
+        <source>A autorização do Spotify venceu (ela dura 6 meses) ou foi cancelada. Entre de novo.</source>
+        <translation>Your Spotify authorization expired (it lasts 6 months) or was revoked. Please log in again.</translation>
     </message>
     <message>
         <source>Falha no login: %1</source>
@@ -182,8 +186,8 @@
         <translation>More options</translation>
     </message>
     <message>
-        <source>O Spotify só libera a lista de faixas de playlists suas ou colaborativas para apps em modo de desenvolvimento. Você ainda pode tocar esta playlist com o botão acima, e as faixas aparecem na fila e no player.</source>
-        <translation>Spotify only lists the tracks of your own or collaborative playlists to apps in development mode. You can still play this playlist with the button above, and its tracks show up in the queue and the player.</translation>
+        <source>O Spotify não liberou a lista de faixas desta playlist. Você ainda pode tocar esta playlist com o botão acima, e as faixas aparecem na fila e no player.</source>
+        <translation>Spotify did not provide the track list of this playlist. You can still play it with the button above, and its tracks show up in the queue and the player.</translation>
     </message>
     <message>
         <source>Sua playlist está vazia. Para pôr músicas nela, use “Adicionar à playlist” no menu (⋯) de qualquer música.</source>
@@ -779,6 +783,18 @@
         <source>Autorizar</source>
         <translation>Authorize</translation>
     </message>
+    <message>
+        <source>%1 h</source>
+        <translation>%1 h</translation>
+    </message>
+    <message>
+        <source>%1 min</source>
+        <translation>%1 min</translation>
+    </message>
+    <message>
+        <source>O Spotify atingiu o limite de uso do seu app. Este recurso volta em cerca de %1.</source>
+        <translation>Your app reached its Spotify usage limit. This feature will be back in about %1.</translation>
+    </message>
 </context>
 <context>
     <name>MediaControls</name>
@@ -1097,6 +1113,10 @@
     <message>
         <source>Procurando as músicas no Spotify: %1 de %2</source>
         <translation>Finding the songs on Spotify: %1 of %2</translation>
+    </message>
+    <message>
+        <source>O Spotify limitou as buscas por um tempo e a playlist não foi criada. Tente de novo mais tarde.</source>
+        <translation>Spotify limited searches for a while and the playlist was not created. Try again later.</translation>
     </message>
     <message>
         <source>Nenhuma música do setlist foi encontrada no Spotify.</source>

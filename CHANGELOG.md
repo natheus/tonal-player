@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+- **Spotify usage quota:** when your developer account runs out of requests, Tonal now says so and stops calling
+  that feature until Spotify allows it again, instead of repeating the request. Creating a playlist from setlists
+  stops with a message rather than producing an incomplete one.
+- **Expired sign-in:** Spotify now expires an app's authorization 6 months after you sign in. The login screen
+  explains it, and says so when the Client ID is the problem instead.
+- **Other people's playlists:** Spotify lists their tracks again, and the notice for the ones it doesn't list no
+  longer blames development mode.
+- **Qt 6.12 LTS:** release packages move from Qt 6.8.3, which no longer gets open-source updates.
+
 ## 0.4.2 (November 2026)
 
 - **Audio output:** Tonal now follows the Windows default output device. Switching to headphones or other

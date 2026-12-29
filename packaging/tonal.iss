@@ -20,7 +20,7 @@ DefaultDirName={autopf}\Tonal
 DisableProgramGroupPage=yes
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
-; Windows 10 1809 ou mais novo (mínimo do Qt 6.8)
+; Windows 10 1809 ou mais novo (mínimo do Qt 6.8 ao 6.12)
 MinVersion=10.0.17763
 OutputDir={#OutputDir}
 OutputBaseFilename=Tonal-{#AppVersion}-setup
