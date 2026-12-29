@@ -65,6 +65,7 @@ App::App(QObject *parent)
     , m_deepl(new DeepL(m_nam, this))
     , m_lyrics(new Lyrics(m_nam, m_player, m_deepl, this))
     , m_setlistFm(new SetlistFm(m_nam, this))
+    , m_updates(new UpdateChecker(m_nam, this))
 {
     auto *cache = new QNetworkDiskCache(m_imageNam);
     cache->setCacheDirectory(QStandardPaths::writableLocation(QStandardPaths::CacheLocation)
@@ -86,6 +87,7 @@ App::App(QObject *parent)
 
 App::~App()
 {
+    m_player->saveSession(s_restartRequested); // antes de parar o motor, que apaga o estado
     m_librespot->stop();
 }
 

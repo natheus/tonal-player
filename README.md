@@ -37,6 +37,8 @@ Windows 11, October 2026. Numbers vary between machines and with use.
   shows stay marked when you search another band, so you can mix bands) and turn them into a private playlist;
   songs repeated across shows go in once
 - **Player:** play/pause, previous/next, shuffle, repeat, seek bar, volume and like
+- **Picks up where you left off:** Tonal opens with the last track paused and play continues the same playlist
+- **Sleep timer:** pause after 15, 30 or 60 minutes, or at the end of the track
 - **Queue** and **Now Playing** view in the right panel
 - **Synced lyrics:** the current line is highlighted, the lyrics follow the song and clicking a line seeks to it
 - **Lyric translations:** with **Translation** on, each line gets a subtitle in the app language (Brazilian
@@ -145,6 +147,9 @@ Why it uses so little memory:
 - Pages created and destroyed on demand; long lists reuse their rows
 - Player state is polled every 5 s and the progress bar moves on its own; librespot's log tells Tonal right
   away when the track changes
+
+Once a day Tonal asks GitHub for the **latest release** to tell you about new versions. The request carries only
+Tonal's version, and nothing is downloaded until you click.
 
 A playlist's **cover** can be replaced from Tonal, but the API has no way back to the automatic one: use the
 official app for that.
@@ -256,6 +261,17 @@ cmake --build --preset debug --target update_translations
 
 ## Roadmap
 
+Features:
+
+- Select several tracks to add, remove or drag them together, with undo when removing
+- Optional minimize to the system tray, so closing the window doesn't stop the music
+- Mini player: a small always-on-top window with the cover and controls
+- Podcasts: saved shows, episodes and resuming where you stopped (if the Web API allows it for personal apps)
+
+Project:
+
+- Automated tests and builds on GitHub
+- Publishing to winget
 - Code signing, and testing on Linux and macOS
 
 ## License

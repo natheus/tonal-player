@@ -233,6 +233,20 @@ Item {
             }
         }
         IconButton {
+            id: sleepButton
+            anchors.verticalCenter: parent.verticalCenter
+            iconSize: 17
+            strokePath: Icons.moonS
+            strokeWidth: 1.8
+            active: root.player.sleepTimer !== 0
+            showActiveDot: true
+            // "hovered" na conta: refaz os minutos que faltam a cada vez que o mouse chega.
+            tooltip: root.player.sleepTimer === 0 ? qsTr("Timer para dormir")
+                   : root.player.sleepTimer < 0 ? qsTr("Timer para dormir: pausa no fim da música")
+                   : hovered ? qsTr("Timer para dormir: pausa em %1 min").arg(root.player.sleepMinutesLeft()) : ""
+            onClicked: sleepMenu.popup(sleepButton, (width - sleepMenu.width) / 2, -sleepMenu.height - 12)
+        }
+        IconButton {
             anchors.verticalCenter: parent.verticalCenter
             iconSize: 17
             fillPath: Icons.speakerF
@@ -251,12 +265,30 @@ Item {
             }
         }
         SeekBar {
-            width: 96
+            width: root.width < 1080 ? 60 : 96
             anchors.verticalCenter: parent.verticalCenter
             wheelEnabled: true
             value: root.player.volume / 100
             onMoving: (v) => root.player.setVolume(Math.round(v * 100))
             onMoved: (v) => root.player.setVolume(Math.round(v * 100))
+        }
+    }
+
+    DarkMenu {
+        id: sleepMenu
+
+        DarkMenuItem { text: qsTr("Pausar em 15 minutos"); onTriggered: root.player.setSleepTimer(15) }
+        DarkMenuItem { text: qsTr("Pausar em 30 minutos"); onTriggered: root.player.setSleepTimer(30) }
+        DarkMenuItem { text: qsTr("Pausar em 60 minutos"); onTriggered: root.player.setSleepTimer(60) }
+        DarkMenuItem {
+            text: qsTr("Pausar no fim da música")
+            enabled: root.player.hasTrack
+            onTriggered: root.player.setSleepTimer(-1)
+        }
+        DarkMenuItem {
+            text: qsTr("Desligar o timer")
+            enabled: root.player.sleepTimer !== 0
+            onTriggered: root.player.setSleepTimer(0)
         }
     }
 

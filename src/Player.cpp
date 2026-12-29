@@ -4,6 +4,7 @@
 #include "LibrespotProcess.h"
 #include "SpotifyApi.h"
 
+#include <QDateTime>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QSettings>
@@ -12,6 +13,9 @@
 #include <utility>
 
 namespace {
+
+constexpr int kPauseSettleMs = 1000;
+const QString kLastSession = QStringLiteral("player/lastSession");
 
 // Escolhe a menor imagem com largura >= minWidth (as imagens vêm da maior para a menor).
 QString pickImage(const QJsonArray &images, int minWidth)
@@ -113,12 +117,31 @@ Player::Player(SpotifyApi *api, LibrespotProcess *librespot, AuthManager *auth, 
         m_pendingVolume = -1;
     });
 
-    connect(m_librespot, &LibrespotProcess::playbackEvent, this, [this] { refreshSoon(250); });
+    m_playDelay.setSingleShot(true);
+    connect(&m_playDelay, &QTimer::timeout, this, [this] { sendPlay({}, targetDeviceForPlay()); });
+
+    // Preciso: o padrão do Qt erra até 5%, o que passaria do fim da música.
+    m_sleepTimer.setSingleShot(true);
+    m_sleepTimer.setTimerType(Qt::PreciseTimer);
+    connect(&m_sleepTimer, &QTimer::timeout, this, [this] {
+        const bool wasPlaying = m_isPlaying;
+        setSleepTimer(0);
+        if (wasPlaying)
+            pauseForSleep(4);
+    });
+
+    connect(m_librespot, &LibrespotProcess::playbackEvent, this, [this] {
+        m_engineActive = true;
+        refreshSoon(250);
+    });
     connect(m_librespot, &LibrespotProcess::sessionLost, this, &Player::rememberForResume);
     connect(m_librespot, &LibrespotProcess::stateChanged, this, [this] {
         if (m_librespot->state() == LibrespotProcess::Ready)
             findLocalDevice(8);
-        else if (!m_localDeviceId.isEmpty() && m_librespot->state() != LibrespotProcess::NeedsLogin) {
+        else
+            m_engineActive = m_playSentHere = false;
+        if (m_librespot->state() != LibrespotProcess::Ready && !m_localDeviceId.isEmpty()
+            && m_librespot->state() != LibrespotProcess::NeedsLogin) {
             m_localDeviceId.clear();
             emit localDeviceChanged();
             emit stateChanged();
@@ -131,12 +154,17 @@ Player::Player(SpotifyApi *api, LibrespotProcess *librespot, AuthManager *auth, 
                 findLocalDevice(8);
         } else {
             m_pollTimer.stop();
+            m_resumeBody = {};
+            setSleepTimer(0);
+            QSettings().remove(kLastSession); // é da conta que saiu
             clearState();
         }
     });
 
-    if (m_auth->isAuthenticated())
+    if (m_auth->isAuthenticated()) {
+        loadSession();
         QTimer::singleShot(0, this, &Player::refresh);
+    }
 }
 
 QString Player::artistsText() const
@@ -159,6 +187,7 @@ void Player::setPositionBase(int ms)
 {
     m_positionBase = ms;
     m_positionClock.restart();
+    updateSleepAtTrackEnd();
     emit positionChanged();
 }
 
@@ -172,8 +201,9 @@ void Player::refresh()
     m_api->get(QStringLiteral("/me/player"), { { QStringLiteral("additional_types"), QStringLiteral("episode") } },
                [this](int status, const QJsonDocument &doc) {
         m_requestInFlight = false;
-        bool stale = false;
-        if (status == 200 && doc.isObject())
+        bool stale = m_playDelay.isActive(); // o Spotify ainda diz "pausado", e o play já foi pedido
+        if (stale) {
+        } else if (status == 200 && doc.isObject())
             stale = !applyState(doc.object());
         else if (status == 204 && !(stale = !m_staleUris.isEmpty() && !m_staleDeadline.hasExpired()))
             clearState(); // nada tocando em nenhum dispositivo
@@ -263,6 +293,9 @@ void Player::previewTrack(const QVariantMap &track, const QString &contextUri)
 // false = resposta atrasada, ainda com a faixa de antes do último comando (nada foi aplicado).
 bool Player::applyState(const QJsonObject &obj)
 {
+    if (keepPendingResume(obj))
+        return true;
+
     const QJsonObject item = obj.value(QStringLiteral("item")).toObject();
     const QString uri = item.value(QStringLiteral("uri")).toString();
 
@@ -394,7 +427,7 @@ void Player::findLocalDevice(int attemptsLeft)
                         emit localDeviceChanged();
                         emit stateChanged();
                     }
-                    if (!m_resumeBody.isEmpty())
+                    if (!m_resumeBody.isEmpty() && m_resumeAuto)
                         resumeAfterEngineRestart();
                     return;
                 }
@@ -410,8 +443,20 @@ void Player::findLocalDevice(int attemptsLeft)
 // novo sobe parado. Guardamos onde estava para retomar assim que o dispositivo reaparecer.
 void Player::rememberForResume()
 {
-    if (!m_isPlaying || !playingHere() || m_trackUri.isEmpty())
+    m_playDelay.stop();
+    if (!playingHere() || m_trackUri.isEmpty())
         return;
+    if (!m_isPlaying && !m_resumeBody.isEmpty())
+        return; // parado, à espera do play: o que está guardado continua valendo
+    m_resumeBody = resumeBody();
+    m_resumeAuto = m_isPlaying; // pausado, espera a pessoa dar play
+    m_resumeShuffle = m_shuffle;
+    m_resumeRepeat = m_repeatMode;
+}
+
+// Corpo do play que recomeça a faixa atual neste ponto, dentro da playlist ou lista em que ela está.
+QJsonObject Player::resumeBody() const
+{
     QJsonObject body { { QStringLiteral("position_ms"), positionMs() } };
     const QJsonObject offset { { QStringLiteral("uri"), m_trackUri } };
     if (!m_contextUri.isEmpty()) {
@@ -426,19 +471,116 @@ void Player::rememberForResume()
     } else {
         body.insert(QStringLiteral("uris"), QJsonArray { m_trackUri });
     }
+    return body;
+}
+
+void Player::saveSession(bool resumeNow)
+{
+    QSettings settings;
+    const bool elsewhere = !m_activeDeviceId.isEmpty() && !playingHere();
+    if (!m_auth->isAuthenticated() || !hasTrack() || (elsewhere && m_resumeBody.isEmpty())) {
+        settings.remove(kLastSession);
+        return;
+    }
+    const bool pending = !m_resumeBody.isEmpty();
+    QJsonObject body = pending ? m_resumeBody : resumeBody();
+    body.insert(QStringLiteral("position_ms"), positionMs());
+    const QJsonObject session {
+        { QStringLiteral("body"), body },
+        { QStringLiteral("shuffle"), m_shuffle },
+        { QStringLiteral("repeat"), m_repeatMode },
+        { QStringLiteral("resumeNow"), resumeNow && (m_isPlaying || (pending && m_resumeAuto)) },
+        { QStringLiteral("savedAt"), QDateTime::currentSecsSinceEpoch() },
+        { QStringLiteral("track"), QJsonObject {
+            { QStringLiteral("uri"), m_trackUri },
+            { QStringLiteral("name"), m_trackName },
+            { QStringLiteral("durationMs"), m_durationMs },
+            { QStringLiteral("artistList"), QJsonArray::fromVariantList(m_artists) },
+            { QStringLiteral("albumName"), m_albumName },
+            { QStringLiteral("albumUri"), m_albumUri },
+            { QStringLiteral("coverUrl"), m_coverUrl },
+            { QStringLiteral("coverUrlLarge"), m_coverUrlLarge },
+        } },
+    };
+    settings.setValue(kLastSession, QString::fromUtf8(QJsonDocument(session).toJson(QJsonDocument::Compact)));
+}
+
+// O motor novo herda do Spotify a faixa, mas não a playlist. Mostramos a última faixa parada e, no play,
+// mandamos tocar a playlist a partir dela.
+void Player::loadSession()
+{
+    const QJsonObject session =
+        QJsonDocument::fromJson(QSettings().value(kLastSession).toString().toUtf8()).object();
+    const QJsonObject body = session.value(QStringLiteral("body")).toObject();
+    const QVariantMap track = session.value(QStringLiteral("track")).toObject().toVariantMap();
+    if (body.isEmpty() || track.value(QStringLiteral("uri")).toString().isEmpty())
+        return;
+    const qint64 age = QDateTime::currentSecsSinceEpoch() - session.value(QStringLiteral("savedAt")).toInteger();
     m_resumeBody = body;
-    m_resumeShuffle = m_shuffle;
-    m_resumeRepeat = m_repeatMode;
+    m_resumeAuto = session.value(QStringLiteral("resumeNow")).toBool() && age >= 0 && age < 60;
+    m_shuffle = m_resumeShuffle = session.value(QStringLiteral("shuffle")).toBool();
+    m_repeatMode = m_resumeRepeat = session.value(QStringLiteral("repeat")).toString(QStringLiteral("off"));
+    m_contextUri = body.value(QStringLiteral("context_uri")).toString();
+    for (const QJsonValue &uri : body.value(QStringLiteral("uris")).toArray())
+        m_lastUris << uri.toString();
+    m_unconfirmed = true; // ao tocar, a resposta do Spotify completa o resto (curtida, fila)
+    showTrack(track);
+    setPositionBase(body.value(QStringLiteral("position_ms")).toInt());
+    checkLiked();
+}
+
+// Há algo guardado para retomar: decide se a resposta do Spotify muda isso.
+// true = continua valendo o que está guardado e na tela; false = aplicar a resposta.
+bool Player::keepPendingResume(const QJsonObject &state)
+{
+    if (m_resumeBody.isEmpty())
+        return false;
+    const bool playing = state.value(QStringLiteral("is_playing")).toBool();
+    const QString device = state.value(QStringLiteral("device")).toObject().value(QStringLiteral("name")).toString();
+    if (!device.isEmpty() && device != m_librespot->deviceName()) {
+        if (playing || !m_resumeAuto)
+            m_resumeBody = {}; // a pessoa está ouvindo em outro aparelho
+        return false;
+    }
+    if (m_resumeAuto)
+        return false; // retoma assim que o dispositivo aparecer
+    // Logo depois de abrir, a resposta ainda pode ser da execução anterior: só vale se o motor novo já agiu.
+    if (!playing || m_localDeviceId.isEmpty() || !m_engineActive)
+        return true;
+    const QString uri = state.value(QStringLiteral("item")).toObject().value(QStringLiteral("uri")).toString();
+    if (uri != m_trackUri) {
+        m_resumeBody = {}; // mandaram tocar outra coisa aqui
+        return false;
+    }
+    // O motor retomou a faixa sozinho, sem a playlist: devolve a playlist no ponto em que está.
+    m_isPlaying = true;
+    m_tickTimer.start();
+    setPositionBase(state.value(QStringLiteral("progress_ms")).toInt());
+    emit stateChanged();
+    resumeAfterEngineRestart();
+    return true;
 }
 
 void Player::resumeAfterEngineRestart()
 {
-    const QJsonObject body = std::exchange(m_resumeBody, {});
+    QJsonObject body = std::exchange(m_resumeBody, {});
+    // Alguns contextos (artista) não aceitam começar numa faixa: nesse caso toca só a faixa.
+    const QJsonObject trackOnly { { QStringLiteral("uris"), QJsonArray { m_trackUri } },
+                                  { QStringLiteral("position_ms"), positionMs() } };
+    if (!m_resumeAuto)
+        body.insert(QStringLiteral("position_ms"), positionMs()); // a barra pode ter sido arrastada
+    m_resumeAuto = false;
     const bool shuffle = m_resumeShuffle;
     const QString repeat = m_resumeRepeat;
     m_api->put(QStringLiteral("/me/player/play"), { { QStringLiteral("device_id"), m_localDeviceId } },
-               QJsonDocument(body), [this, shuffle, repeat](int status, const QJsonDocument &) {
-        if (status < 300) {
+               QJsonDocument(body), [this, shuffle, repeat, body, trackOnly](int status, const QJsonDocument &) {
+        if (status >= 400 && status < 500 && status != 401 && status != 429
+            && body.contains(QStringLiteral("context_uri"))) {
+            sendPlay(trackOnly, m_localDeviceId);
+            return;
+        }
+        if (status >= 200 && status < 300) {
+            m_playSentHere = true;
             // O motor novo começa com aleatório e repetição desligados.
             if (shuffle)
                 m_api->put(QStringLiteral("/me/player/shuffle"), { { QStringLiteral("state"), true } }, {});
@@ -466,12 +608,14 @@ void Player::sendPlay(const QJsonObject &body, const QString &deviceId, bool ret
     if (!deviceId.isEmpty())
         q.insert(QStringLiteral("device_id"), deviceId);
     m_api->put(QStringLiteral("/me/player/play"), q, body.isEmpty() ? QJsonDocument() : QJsonDocument(body),
-               [this, body, retried](int status, const QJsonDocument &) {
+               [this, body, deviceId, retried](int status, const QJsonDocument &) {
         if (status == 404 && !retried && !m_localDeviceId.isEmpty()) {
             // NO_ACTIVE_DEVICE: o dispositivo ativo sumiu, toca aqui.
             sendPlay(body, m_localDeviceId, true);
             return;
         }
+        if (status >= 200 && status < 300 && !body.isEmpty() && !deviceId.isEmpty() && deviceId == m_localDeviceId)
+            m_playSentHere = true;
         if (status >= 300)
             m_staleUris.clear(); // não trocou: o refresh volta a mostrar o que está tocando
         if (status == 404)
@@ -486,18 +630,53 @@ void Player::togglePlay()
 {
     if (m_isPlaying) {
         m_resumeBody = {}; // pausou durante a reconexão do motor: não retoma sozinho
+        const int position = positionMs();
         m_isPlaying = false; // otimista
         m_tickTimer.stop();
-        setPositionBase(positionMs());
+        setPositionBase(position);
         emit stateChanged();
-        m_api->put(QStringLiteral("/me/player/pause"), {}, {}, [this](int, const QJsonDocument &) { refreshSoon(500); });
+        if (m_playDelay.isActive()) { // o play ainda não tinha saído: continua pausado
+            m_playDelay.stop();
+            return;
+        }
+        m_pauseInFlight = true;
+        m_api->put(QStringLiteral("/me/player/pause"), {}, {}, [this](int, const QJsonDocument &) {
+            m_pauseInFlight = false;
+            m_pauseSettles.setRemainingTime(kPauseSettleMs);
+            if (m_playDelay.isActive())
+                m_playDelay.start(kPauseSettleMs);
+            refreshSoon(500);
+        });
         return;
     }
 
-    if (!m_resumeBody.isEmpty() && !m_localDeviceId.isEmpty()) {
-        // O motor caiu tocando e já voltou: o Spotify perdeu o estado, então tocamos o que foi guardado.
-        resumeAfterEngineRestart();
-        return;
+    // Um motor que acabou de subir assume a última faixa do Spotify sem a playlist, e aí um play sem corpo não toca
+    // nada. O primeiro play daqui vai sempre completo.
+    const bool here = m_activeDeviceId.isEmpty() || m_activeDeviceName == m_librespot->deviceName();
+    if (m_resumeBody.isEmpty() && here && !m_playSentHere && hasTrack())
+        m_resumeBody = resumeBody();
+
+    if (!m_resumeBody.isEmpty()) {
+        // O motor caiu ou o Tonal reabriu: o Spotify perdeu a playlist, então tocamos o que foi guardado.
+        m_resumeShuffle = m_shuffle;
+        m_resumeRepeat = m_repeatMode;
+        if (!m_localDeviceId.isEmpty()) {
+            m_isPlaying = true;
+            m_tickTimer.start();
+            setPositionBase(positionMs());
+            emit stateChanged();
+            resumeAfterEngineRestart();
+            return;
+        }
+        const auto engine = m_librespot->state();
+        if (engine == LibrespotProcess::Starting || engine == LibrespotProcess::Ready) {
+            m_resumeBody.insert(QStringLiteral("position_ms"), positionMs());
+            m_resumeAuto = true; // o findLocalDevice toca quando o dispositivo aparecer
+            emit message(tr("O motor de áudio está iniciando. A música já vai tocar."));
+            if (engine == LibrespotProcess::Ready)
+                findLocalDevice(4);
+            return;
+        }
     }
     if (m_activeDeviceId.isEmpty() && !m_localDeviceId.isEmpty()) {
         // Nada ativo: transfere a sessão para cá e retoma de onde parou.
@@ -505,10 +684,62 @@ void Player::togglePlay()
         return;
     }
     m_isPlaying = true;
-    m_positionClock.restart();
+    setPositionBase(m_positionBase);
     m_tickTimer.start();
     emit stateChanged();
+    // Se o play chega antes de o librespot avisar que pausou, ele toca mas fica marcado como pausado para sempre.
+    if (playingHere() && (m_pauseInFlight || !m_pauseSettles.hasExpired())) {
+        m_playDelay.start(m_pauseInFlight ? 5000 : int(m_pauseSettles.remainingTime()));
+        return;
+    }
     sendPlay({}, targetDeviceForPlay());
+}
+
+// ---------------------------------------------------------------- timer para dormir
+
+void Player::setSleepTimer(int mode)
+{
+    m_sleepTimer.stop();
+    if (mode > 0)
+        m_sleepTimer.start(mode * 60 * 1000);
+    if (mode != m_sleepMode) {
+        m_sleepMode = mode;
+        emit sleepTimerChanged();
+    }
+    updateSleepAtTrackEnd();
+}
+
+int Player::sleepMinutesLeft() const
+{
+    return m_sleepMode > 0 ? (m_sleepTimer.remainingTime() + 59999) / 60000 : 0;
+}
+
+// Chamado sempre que a faixa, a posição ou o play/pause mudam.
+void Player::updateSleepAtTrackEnd()
+{
+    if (m_sleepMode != SleepAtTrackEnd)
+        return;
+    // Pausa 1 s antes do fim: o comando leva um instante e a próxima faixa não chega a começar.
+    if (m_isPlaying && m_durationMs > 0)
+        m_sleepTimer.start(qMax(0, m_durationMs - positionMs() - 1000));
+    else
+        m_sleepTimer.stop();
+}
+
+// Insiste em caso de falha: quem ligou o timer pode já estar dormindo.
+void Player::pauseForSleep(int attemptsLeft)
+{
+    m_playDelay.stop();
+    m_api->put(QStringLiteral("/me/player/pause"), {}, {}, [this, attemptsLeft](int status, const QJsonDocument &) {
+        const bool failed = status == 0 || status == 429 || status >= 500;
+        if (failed && attemptsLeft > 1) {
+            QTimer::singleShot(5000, this, [this, attemptsLeft] { pauseForSleep(attemptsLeft - 1); });
+            return;
+        }
+        if (status >= 200 && status < 300)
+            emit message(tr("Timer para dormir: música pausada"));
+        refreshSoon(500);
+    });
 }
 
 void Player::next()
@@ -604,6 +835,7 @@ void Player::playContext(const QString &contextUri, const QString &offsetUri, in
                          const QVariantMap &track)
 {
     m_resumeBody = {};
+    m_playDelay.stop();
     m_lastUris.clear();
     QJsonObject body { { QStringLiteral("context_uri"), contextUri } };
     if (!offsetUri.isEmpty())
@@ -617,6 +849,7 @@ void Player::playContext(const QString &contextUri, const QString &offsetUri, in
 void Player::playUris(const QStringList &uris, int offsetIndex, const QVariantMap &track)
 {
     m_resumeBody = {};
+    m_playDelay.stop();
     if (uris.isEmpty())
         return;
     // A API aceita no máximo algumas centenas de URIs; mandamos uma janela em volta da faixa escolhida.
@@ -643,6 +876,7 @@ void Player::addToQueue(const QString &uri)
 void Player::transferTo(const QString &deviceId)
 {
     m_resumeBody = {};
+    m_playDelay.stop();
     if (deviceId.isEmpty())
         return;
     const QJsonObject body {

@@ -210,6 +210,45 @@ Item {
             }
         }
 
+        // Aviso de versão nova. Em janelas estreitas (ou com o aviso acima) fica só no menu da conta.
+        Rectangle {
+            anchors.verticalCenter: parent.verticalCenter
+            visible: App.updates.newVersion !== "" && !App.updates.dismissed
+                     && App.librespot.state === Librespot.Ready && root.width > 1150
+            height: 32
+            radius: 16
+            width: updateLabel.implicitWidth + 44
+            color: updateMouse.containsMouse ? Theme.accentHover : Theme.accent
+            Label {
+                id: updateLabel
+                anchors.left: parent.left
+                anchors.leftMargin: 14
+                anchors.verticalCenter: parent.verticalCenter
+                text: qsTr("Baixar o Tonal %1").arg(App.updates.newVersion)
+                color: Theme.textOnAccent
+                font.pixelSize: 13
+                font.weight: Font.DemiBold
+            }
+            MouseArea {
+                id: updateMouse
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: Qt.openUrlExternally(App.updates.pageUrl)
+            }
+            IconButton {
+                anchors.right: parent.right
+                anchors.rightMargin: 2
+                anchors.verticalCenter: parent.verticalCenter
+                iconSize: 12
+                strokePath: Icons.closeS
+                baseColor: Theme.textOnAccent
+                hoverColor: Theme.textOnAccent
+                tooltip: qsTr("Dispensar este aviso")
+                onClicked: App.updates.dismiss()
+            }
+        }
+
         // Avatar + menu da conta
         Rectangle {
             id: avatarButton
@@ -294,6 +333,12 @@ Item {
             onTriggered: root.chooseLanguage("en")
         }
         MenuSeparator { contentItem: Rectangle { implicitHeight: 1; color: Theme.divider } }
+        AccountItem {
+            text: qsTr("Baixar o Tonal %1").arg(App.updates.newVersion)
+            visible: App.updates.newVersion !== ""
+            height: visible ? implicitHeight : 0
+            onTriggered: Qt.openUrlExternally(App.updates.pageUrl)
+        }
         AccountItem { text: qsTr("Sair"); onTriggered: App.auth.logout() }
     }
 

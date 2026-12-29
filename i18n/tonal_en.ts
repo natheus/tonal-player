@@ -864,6 +864,14 @@
         <translation>Spotify refused the command (Premium required).</translation>
     </message>
     <message>
+        <source>O motor de áudio está iniciando. A música já vai tocar.</source>
+        <translation>The audio engine is starting. Your music will play in a moment.</translation>
+    </message>
+    <message>
+        <source>Timer para dormir: música pausada</source>
+        <translation>Sleep timer: music paused</translation>
+    </message>
+    <message>
         <source>Não consegui atualizar suas Músicas Curtidas.</source>
         <translation>Couldn&apos;t update your Liked Songs.</translation>
     </message>
@@ -943,12 +951,44 @@
         <translation>Connect to a device</translation>
     </message>
     <message>
+        <source>Timer para dormir</source>
+        <translation>Sleep timer</translation>
+    </message>
+    <message>
+        <source>Timer para dormir: pausa no fim da música</source>
+        <translation>Sleep timer: pauses at the end of the track</translation>
+    </message>
+    <message>
+        <source>Timer para dormir: pausa em %1 min</source>
+        <translation>Sleep timer: pauses in %1 min</translation>
+    </message>
+    <message>
         <source>Ativar som</source>
         <translation>Unmute</translation>
     </message>
     <message>
         <source>Sem som</source>
         <translation>Mute</translation>
+    </message>
+    <message>
+        <source>Pausar em 15 minutos</source>
+        <translation>Pause in 15 minutes</translation>
+    </message>
+    <message>
+        <source>Pausar em 30 minutos</source>
+        <translation>Pause in 30 minutes</translation>
+    </message>
+    <message>
+        <source>Pausar em 60 minutos</source>
+        <translation>Pause in 60 minutes</translation>
+    </message>
+    <message>
+        <source>Pausar no fim da música</source>
+        <translation>Pause at the end of the track</translation>
+    </message>
+    <message>
+        <source>Desligar o timer</source>
+        <translation>Turn off the timer</translation>
     </message>
     <message>
         <source>Tocando em %1</source>
@@ -1421,6 +1461,14 @@
     <message>
         <source>Áudio desligado</source>
         <translation>Audio off</translation>
+    </message>
+    <message>
+        <source>Baixar o Tonal %1</source>
+        <translation>Download Tonal %1</translation>
+    </message>
+    <message>
+        <source>Dispensar este aviso</source>
+        <translation>Dismiss this notice</translation>
     </message>
     <message>
         <source>Conectado como %1</source>

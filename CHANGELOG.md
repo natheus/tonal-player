@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+- **Picks up where you left off:** Tonal now opens with the last track paused where it was, and play continues the
+  same playlist. Before, only the track survived a restart and the music stopped when it ended.
+- **Play button in step with the music:** pausing and resuming quickly could leave Tonal showing "paused" while the
+  music played, and then it would not recover from a dropped connection.
+- **Sleep timer:** the moon button in the player bar pauses the music after 15, 30 or 60 minutes, or at the end of
+  the track.
+- **New version notice:** once a day Tonal checks GitHub for a new release and shows a download button. It never
+  downloads or installs anything by itself.
+
 ## 0.6.0 (December 2026)
 
 - **Playlist covers:** click the cover of one of your playlists (or use its ⋯ menu) to pick an image from your

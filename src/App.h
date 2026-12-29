@@ -17,6 +17,7 @@ class QQmlEngine;
 #include "Player.h"
 #include "SetlistFm.h"
 #include "SpotifyApi.h"
+#include "UpdateChecker.h"
 
 // Registro dos tipos C++ que o QML enxerga (sem criação pelo QML).
 struct AuthManagerForeign {
@@ -50,6 +51,11 @@ struct SetlistFmForeign {
     QML_FOREIGN(SetlistFm)
     QML_ANONYMOUS
 };
+struct UpdateCheckerForeign {
+    Q_GADGET
+    QML_FOREIGN(UpdateChecker)
+    QML_ANONYMOUS
+};
 struct LyricsForeign {
     Q_GADGET
     QML_FOREIGN(Lyrics)
@@ -57,7 +63,8 @@ struct LyricsForeign {
     QML_UNCREATABLE("Use App.lyrics")
 };
 
-// Ponto de entrada do QML: App.auth, App.api, App.player, App.librespot, App.lyrics, App.deepl, App.setlistFm
+// Ponto de entrada do QML: App.auth, App.api, App.player, App.librespot, App.lyrics, App.deepl, App.setlistFm,
+// App.updates
 class App : public QObject
 {
     Q_OBJECT
@@ -70,6 +77,7 @@ class App : public QObject
     Q_PROPERTY(Lyrics *lyrics READ lyrics CONSTANT)
     Q_PROPERTY(DeepL *deepl READ deepl CONSTANT)
     Q_PROPERTY(SetlistFm *setlistFm READ setlistFm CONSTANT)
+    Q_PROPERTY(UpdateChecker *updates READ updates CONSTANT)
     Q_PROPERTY(QString version READ version CONSTANT)
     // Idioma em uso nesta execução: "pt" ou "en".
     Q_PROPERTY(QString language READ language CONSTANT)
@@ -91,6 +99,7 @@ public:
     Lyrics *lyrics() const { return m_lyrics; }
     DeepL *deepl() const { return m_deepl; }
     SetlistFm *setlistFm() const { return m_setlistFm; }
+    UpdateChecker *updates() const { return m_updates; }
     QString version() const;
     QString language() const;
 
@@ -126,4 +135,5 @@ private:
     DeepL *m_deepl;
     Lyrics *m_lyrics;
     SetlistFm *m_setlistFm;
+    UpdateChecker *m_updates;
 };

@@ -40,6 +40,8 @@ class Player : public QObject
     Q_PROPERTY(QString localDeviceId READ localDeviceId NOTIFY localDeviceChanged)
     Q_PROPERTY(QVariantList queue READ queue NOTIFY queueChanged)
     Q_PROPERTY(QVariantList devices READ devices NOTIFY devicesChanged)
+    // Timer para dormir: 0 = desligado, SleepAtTrackEnd = no fim da música, ou os minutos escolhidos.
+    Q_PROPERTY(int sleepTimer READ sleepTimer NOTIFY sleepTimerChanged)
 
 public:
     Player(SpotifyApi *api, LibrespotProcess *librespot, AuthManager *auth, QObject *parent = nullptr);
@@ -67,6 +69,15 @@ public:
     QString localDeviceId() const { return m_localDeviceId; }
     QVariantList queue() const { return m_queue; }
     QVariantList devices() const { return m_devices; }
+    int sleepTimer() const { return m_sleepMode; }
+
+    static constexpr int SleepAtTrackEnd = -1;
+    Q_INVOKABLE void setSleepTimer(int mode);
+    Q_INVOKABLE int sleepMinutesLeft() const;
+
+    // Ao fechar o Tonal, guarda o que tocava aqui para a próxima abertura continuar com a playlist.
+    // resumeNow: é um reinício pedido pelo app, então a música volta sozinha.
+    void saveSession(bool resumeNow);
 
     Q_INVOKABLE void togglePlay();
     Q_INVOKABLE void next();
@@ -98,6 +109,7 @@ signals:
     void localDeviceChanged();
     void queueChanged();
     void devicesChanged();
+    void sleepTimerChanged();
     void message(const QString &text);
 
 private:
@@ -113,8 +125,13 @@ private:
     QString targetDeviceForPlay() const;
     void sendPlay(const QJsonObject &body, const QString &deviceId, bool retried = false);
     void setPositionBase(int ms);
+    QJsonObject resumeBody() const;
     void rememberForResume();
     void resumeAfterEngineRestart();
+    void loadSession();
+    bool keepPendingResume(const QJsonObject &state);
+    void updateSleepAtTrackEnd();
+    void pauseForSleep(int attemptsLeft);
 
     SpotifyApi *m_api;
     LibrespotProcess *m_librespot;
@@ -151,6 +168,17 @@ private:
     QStringList m_lastUris;
     // O que retomar quando o motor voltar depois de perder a sessão (vazio = nada).
     QJsonObject m_resumeBody;
+    bool m_resumeAuto = false;     // retoma sozinho; senão, só quando a pessoa der play
+    bool m_playSentHere = false;   // este motor já recebeu um play completo (com playlist ou lista) do Tonal
+    bool m_engineActive = false;   // o motor já tocou ou carregou algo desde que ficou pronto
     bool m_resumeShuffle = false;
     QString m_resumeRepeat;
+
+    // Pausar e retomar em seguida confunde o librespot (ver togglePlay): o play espera a pausa assentar.
+    QTimer m_playDelay;
+    bool m_pauseInFlight = false;
+    QDeadlineTimer m_pauseSettles;
+
+    QTimer m_sleepTimer;
+    int m_sleepMode = 0;
 };

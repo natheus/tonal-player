@@ -23,6 +23,7 @@ set(TONAL_SOURCES
     src/DeepL.h             src/DeepL.cpp
     src/GoogleTranslate.h   src/GoogleTranslate.cpp
     src/SetlistFm.h         src/SetlistFm.cpp
+    src/UpdateChecker.h     src/UpdateChecker.cpp
     src/NetworkFactory.h    src/NetworkFactory.cpp
 )
 
