@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.5.0 (December 2026)
 
 - **Faster response:** clicking a track or pressing next changes the title, cover and progress bar right away
   instead of after Spotify's reply. Going back to a page you just visited is nearly instant and makes fewer
