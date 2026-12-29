@@ -198,10 +198,12 @@ void Player::refresh()
     if (!m_auth->isAuthenticated() || m_requestInFlight)
         return;
     m_requestInFlight = true;
+    const int serial = m_playSerial;
     m_api->get(QStringLiteral("/me/player"), { { QStringLiteral("additional_types"), QStringLiteral("episode") } },
-               [this](int status, const QJsonDocument &doc) {
+               [this, serial](int status, const QJsonDocument &doc) {
         m_requestInFlight = false;
-        bool stale = m_playDelay.isActive(); // o Spotify ainda diz "pausado", e o play já foi pedido
+        // O Spotify ainda diz "pausado", e o play já foi pedido.
+        bool stale = m_playDelay.isActive() || serial != m_playSerial;
         if (stale) {
         } else if (status == 200 && doc.isObject())
             stale = !applyState(doc.object());
@@ -607,6 +609,7 @@ void Player::sendPlay(const QJsonObject &body, const QString &deviceId, bool ret
     QVariantMap q;
     if (!deviceId.isEmpty())
         q.insert(QStringLiteral("device_id"), deviceId);
+    ++m_playSerial;
     m_api->put(QStringLiteral("/me/player/play"), q, body.isEmpty() ? QJsonDocument() : QJsonDocument(body),
                [this, body, deviceId, retried](int status, const QJsonDocument &) {
         if (status == 404 && !retried && !m_localDeviceId.isEmpty()) {
@@ -614,6 +617,7 @@ void Player::sendPlay(const QJsonObject &body, const QString &deviceId, bool ret
             sendPlay(body, m_localDeviceId, true);
             return;
         }
+        ++m_playSerial;
         if (status >= 200 && status < 300 && !body.isEmpty() && !deviceId.isEmpty() && deviceId == m_localDeviceId)
             m_playSentHere = true;
         if (status >= 300)

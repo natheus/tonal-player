@@ -144,6 +144,7 @@ private:
     int m_positionBase = 0;
     int m_pendingVolume = -1;
     bool m_requestInFlight = false;
+    int m_playSerial = 0; // muda a cada play: descarta um /me/player pedido antes dele
 
     QString m_trackName, m_trackUri, m_albumName, m_albumUri, m_coverUrl, m_coverUrlLarge;
     QVariantList m_artists;
