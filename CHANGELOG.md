@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.7.0 (December 2026)
 
 - **Picks up where you left off:** Tonal now opens with the last track paused where it was, and play continues the
   same playlist. Before, only the track survived a restart and the music stopped when it ended.
