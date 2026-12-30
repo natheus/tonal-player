@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.7.1 (December 2026)
 
 - **Search and popular tracks play again:** a change on Spotify's side made the audio engine refuse tracks played from
   search results and from an artist's popular tracks, with a misleading "Premium required" message. Tonal now ships
