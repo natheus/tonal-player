@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- **Search and popular tracks play again:** a change on Spotify's side made the audio engine refuse tracks played from
+  search results and from an artist's popular tracks, with a misleading "Premium required" message. Tonal now ships
+  librespot with a fix, and only mentions Premium when that is the actual reason.
+
 ## 0.7.0 (December 2026)
 
 - **Picks up where you left off:** Tonal now opens with the last track paused where it was, and play continues the

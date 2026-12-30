@@ -611,7 +611,7 @@ void Player::sendPlay(const QJsonObject &body, const QString &deviceId, bool ret
         q.insert(QStringLiteral("device_id"), deviceId);
     ++m_playSerial;
     m_api->put(QStringLiteral("/me/player/play"), q, body.isEmpty() ? QJsonDocument() : QJsonDocument(body),
-               [this, body, deviceId, retried](int status, const QJsonDocument &) {
+               [this, body, deviceId, retried](int status, const QJsonDocument &reply) {
         if (status == 404 && !retried && !m_localDeviceId.isEmpty()) {
             // NO_ACTIVE_DEVICE: o dispositivo ativo sumiu, toca aqui.
             sendPlay(body, m_localDeviceId, true);
@@ -624,8 +624,14 @@ void Player::sendPlay(const QJsonObject &body, const QString &deviceId, bool ret
             m_staleUris.clear(); // não trocou: o refresh volta a mostrar o que está tocando
         if (status == 404)
             emit message(tr("Nenhum dispositivo disponível. O motor de áudio está rodando?"));
-        else if (status == 403)
-            emit message(tr("O Spotify recusou o comando (precisa de Premium)."));
+        else if (status == 403) {
+            // Conta sem Premium é só um dos motivos: "Restriction violated" é o aparelho recusando o comando.
+            const QString reason = reply.object().value(QStringLiteral("error")).toObject()
+                                       .value(QStringLiteral("reason")).toString();
+            emit message(reason == QLatin1String("PREMIUM_REQUIRED")
+                             ? tr("O Spotify recusou o comando (precisa de Premium).")
+                             : tr("O aparelho não conseguiu tocar isso. Tente de novo ou escolha outra música."));
+        }
         refreshSoon(500);
     });
 }

@@ -7,11 +7,11 @@
 #   .\packaging\release.ps1             # só gera, em out\release\
 #   .\packaging\release.ps1 -Publish    # gera e publica no GitHub
 #
-# Precisa de: Qt (QTDIR), Visual Studio com C++, librespot.exe (cargo install librespot --locked),
+# Precisa de: Qt (QTDIR), Visual Studio com C++, librespot.exe (.\packaging\build-librespot.ps1),
 # Inno Setup 6 (winget install JRSoftware.InnoSetup) e, para -Publish, o GitHub CLI logado.
 param(
     [switch]$Publish,
-    [string]$Librespot = "$env:USERPROFILE\.cargo\bin\librespot.exe"
+    [string]$Librespot = (Join-Path (Split-Path $PSScriptRoot -Parent) "out\librespot\librespot.exe")
 )
 $ErrorActionPreference = "Stop"
 
@@ -44,7 +44,7 @@ if (-not (Test-Path $windeployqt)) { throw "QTDIR ($env:QTDIR) não aponta para 
 if (-not (Test-Path (Join-Path $env:QTDIR "plugins\imageformats\qwebp.dll"))) {
     throw "Falta o módulo Qt Image Formats (capas WebP). Com o aqt: aqt install-qt ... -m qtimageformats"
 }
-if (-not (Test-Path $Librespot)) { throw "librespot.exe não encontrado em $Librespot (cargo install librespot --locked)." }
+if (-not (Test-Path $Librespot)) { throw "librespot.exe não encontrado em $Librespot (rode .\packaging\build-librespot.ps1)." }
 $iscc = @("$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe", "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe") |
     Where-Object { Test-Path $_ } | Select-Object -First 1
 if (-not $iscc) { throw "Inno Setup 6 não encontrado (winget install JRSoftware.InnoSetup)." }

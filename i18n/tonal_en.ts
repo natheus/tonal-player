@@ -864,6 +864,10 @@
         <translation>Spotify refused the command (Premium required).</translation>
     </message>
     <message>
+        <source>O aparelho não conseguiu tocar isso. Tente de novo ou escolha outra música.</source>
+        <translation>The device could not play that. Try again or pick another track.</translation>
+    </message>
+    <message>
         <source>O motor de áudio está iniciando. A música já vai tocar.</source>
         <translation>The audio engine is starting. Your music will play in a moment.</translation>
     </message>

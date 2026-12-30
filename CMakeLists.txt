@@ -131,6 +131,14 @@ if(WIN32 AND TONAL_AUTO_DEPLOY)
     endif()
 endif()
 
+# Motor de áudio com as nossas correções (packaging/build-librespot.ps1): o Tonal procura primeiro ao lado do .exe.
+set(TONAL_LIBRESPOT "${CMAKE_CURRENT_SOURCE_DIR}/out/librespot/librespot.exe")
+if(WIN32 AND EXISTS "${TONAL_LIBRESPOT}")
+    add_custom_command(TARGET Tonal POST_BUILD
+        COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${TONAL_LIBRESPOT}" "$<TARGET_FILE_DIR:Tonal>"
+        VERBATIM)
+endif()
+
 # Interface em inglês: os textos do código (qsTr/tr) são em português. "cmake --build ... --target
 # update_translations" extrai os textos novos para i18n/tonal_en.ts (traduza os que ficarem "unfinished"); o
 # build compila o .ts e embute em :/i18n/tonal_en.qm.

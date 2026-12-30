@@ -1,0 +1,41 @@
+diff --git a/connect/src/spirc.rs b/connect/src/spirc.rs
+index 3f9a06f..f4a0bfd 100644
+--- a/connect/src/spirc.rs
++++ b/connect/src/spirc.rs
+@@ -1007,7 +1007,15 @@ impl SpircTask {
+                     self.handle_activate()
+                 }
+ 
+-                let context = match play.context.uri {
++                // a Web API play of "uris" brings its tracks inline, under a uri that can't be resolved
++                let has_tracks = play.context.pages.iter().any(|p| !p.tracks.is_empty());
++                let context_uri = play
++                    .context
++                    .uri
++                    .take()
++                    .filter(|uri| !(has_tracks && ConnectState::is_web_api_uri(uri)));
++
++                let context = match context_uri {
+                     Some(s) => PlayContext::Uri(s),
+                     None if !play.context.pages.is_empty() => PlayContext::Tracks(
+                         play.context
+diff --git a/connect/src/state/context.rs b/connect/src/state/context.rs
+index 838b104..4a24aef 100644
+--- a/connect/src/state/context.rs
++++ b/connect/src/state/context.rs
+@@ -137,8 +137,14 @@ impl ConnectState {
+         self.update_restrictions()
+     }
+ 
++    /// Placeholder uris of a Web API play of bare track uris: Spotify's own ("spotify:webapi",
++    /// also with an ":<id>") and ours ("spotify:web-api"). context-resolve answers 400 for them.
++    pub fn is_web_api_uri(uri: &str) -> bool {
++        uri == "spotify:web-api" || uri == "spotify:webapi" || uri.starts_with("spotify:webapi:")
++    }
++
+     pub fn valid_resolve_uri(uri: &str) -> Option<&str> {
+-        if uri.is_empty() || uri.starts_with(SEARCH_IDENTIFIER) {
++        if uri.is_empty() || uri.starts_with(SEARCH_IDENTIFIER) || Self::is_web_api_uri(uri) {
+             None
+         } else {
+             Some(uri)

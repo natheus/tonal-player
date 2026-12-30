@@ -12,6 +12,7 @@ Qt 6 (The Qt Company Ltd. e colaboradores)
 librespot (equipe e colaboradores do librespot)
   Licença: MIT (librespot-LICENSE.txt). É o motor de áudio (librespot.exe), executado como um processo
   separado. Código-fonte: https://github.com/librespot-org/librespot
+  Compilado com as correções de https://github.com/natheus/tonal-player/tree/main/packaging/librespot
 
 Microsoft Visual C++ Runtime (msvcp140*.dll, vcruntime140*.dll, concrt140.dll, vccorlib140.dll)
   Distribuído conforme os termos de redistribuição do Microsoft Visual Studio.

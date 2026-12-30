@@ -15,7 +15,7 @@ The executable is not code-signed: SmartScreen may show "Windows protected your 
 ## Includes
 
 - Qt {QT} (LGPLv3) and the Visual C++ runtime
-- librespot {LIBRESPOT} (MIT), the audio engine
+- librespot {LIBRESPOT} (MIT), the audio engine, with the small fixes in `packaging/librespot`
 - Licenses in the `licenses` folder
 
 No need to install Qt, Visual Studio or Rust.
